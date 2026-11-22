@@ -1,0 +1,1100 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Katzenstatue Bauplan</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Pixelify+Sans:wght@500;700&display=swap">
+<style>
+/* Layout: Werkbank – links die Einstellungen, rechts 3D-Modell und Ebenenplan nebeneinander, darunter Materialliste und Befehle */
+:root{
+  --bg:#E8ECE7; --surface:#F7F9F6; --sunken:#DCE2DB; --ink:#1A201C; --muted:#55625A; --line:#C5CFC6;
+  --accent:#B44E18; --accent-soft:#F2DCCB; --on-accent:#FFFFFF;
+  --canvas:#EEF2ED; --grid:#D2DAD2; --grid-strong:#9FAEA3; --edge:rgba(16,22,18,.24); --shadow:rgba(20,34,24,.16);
+  --sky-top:#7DB6EC; --sky-bottom:#CFE6FA;
+  --f-display:"Pixelify Sans", ui-monospace, "Cascadia Mono", monospace;
+  --f-body:"IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --f-mono:"IBM Plex Mono", ui-monospace, Consolas, monospace;
+  --r:6px;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#111512; --surface:#191E1A; --sunken:#0C0F0D; --ink:#E3E9E4; --muted:#96A29A; --line:#2D3630;
+    --accent:#EC8443; --accent-soft:#3B2416; --on-accent:#1B0E05;
+    --canvas:#141915; --grid:#222A24; --grid-strong:#3E4A42; --edge:rgba(255,255,255,.11); --shadow:rgba(0,0,0,.5);
+    --sky-top:#0D1A30; --sky-bottom:#2B3D5C;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#111512; --surface:#191E1A; --sunken:#0C0F0D; --ink:#E3E9E4; --muted:#96A29A; --line:#2D3630;
+  --accent:#EC8443; --accent-soft:#3B2416; --on-accent:#1B0E05;
+  --canvas:#141915; --grid:#222A24; --grid-strong:#3E4A42; --edge:rgba(255,255,255,.11); --shadow:rgba(0,0,0,.5);
+  --sky-top:#0D1A30; --sky-bottom:#2B3D5C;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.5;
+  padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px));padding-block:20px 48px}
+.wrap{max-width:1440px;margin:0 auto;display:flex;flex-direction:column;gap:20px}
+h1,h2{font-family:var(--f-display);font-weight:700;margin:0;text-wrap:balance;letter-spacing:.01em}
+h1{font-size:clamp(28px,4vw,38px);line-height:1.05}
+h2{font-size:19px;font-weight:500}
+p{margin:0}
+.muted{color:var(--muted)}
+.mono{font-family:var(--f-mono)}
+
+/* Kopf */
+.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px 32px}
+.brand p{color:var(--muted);margin-top:6px}
+.brand h1 span{color:var(--accent)}
+.stats{display:flex;flex-wrap:wrap;gap:8px 28px;margin:0}
+.stats div{display:flex;flex-direction:column}
+.stats dt{font-size:11px;text-transform:uppercase;letter-spacing:.09em;color:var(--muted)}
+.stats dd{margin:0;font-family:var(--f-mono);font-size:19px;font-weight:500;font-variant-numeric:tabular-nums}
+
+/* Raster */
+.app{display:grid;grid-template-columns:minmax(260px,300px) minmax(0,1fr);gap:20px;align-items:start}
+main{display:flex;flex-direction:column;gap:20px;min-width:0}
+.views,.lower{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:start}
+@media (max-width:1180px){.views,.lower{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:880px){.app{grid-template-columns:minmax(0,1fr)}}
+
+/* Einstellungen */
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px;position:sticky;top:calc(env(safe-area-inset-top, 0px) + 12px);max-height:calc(100vh - 24px);overflow:auto}
+@media (max-width:880px){.panel{position:static;max-height:none}}
+form{display:flex;flex-direction:column;gap:18px;margin:0}
+.grp{display:flex;flex-direction:column;gap:8px;border:0;margin:0;padding:0;min-width:0}
+.lbl{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.09em;color:var(--muted)}
+.lbl output{font-family:var(--f-mono);font-size:12px;text-transform:none;letter-spacing:0;color:var(--ink);font-weight:500}
+.hint{font-size:12.5px;color:var(--muted);line-height:1.4}
+.seg{display:flex;flex-wrap:wrap;gap:3px;background:var(--sunken);padding:3px;border-radius:5px}
+.seg label{position:relative;flex:1 1 auto;cursor:pointer}
+.seg input,.coats input,.dots input{position:absolute;opacity:0;pointer-events:none}
+.seg span{display:block;text-align:center;padding:6px 8px;border-radius:3px;font-size:13px;color:var(--muted);white-space:nowrap}
+.seg label:hover span{color:var(--ink)}
+.seg input:checked+span{background:var(--surface);color:var(--ink);font-weight:600;box-shadow:0 1px 2px var(--shadow)}
+.seg input:focus-visible+span,.coats input:focus-visible+span,.dots input:focus-visible+span{outline:2px solid var(--accent);outline-offset:1px}
+.coats{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.coats label{position:relative;cursor:pointer}
+.coats span{display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px solid var(--line);border-radius:4px;font-size:13px;background:var(--surface)}
+.coats label:hover span{border-color:var(--grid-strong)}
+.coats input:checked+span{border-color:var(--accent);background:var(--accent-soft);font-weight:600}
+.sw{width:18px;height:18px;flex:none;border-radius:2px;box-shadow:inset 0 0 0 1px var(--edge)}
+.dots{display:flex;gap:8px;flex-wrap:wrap}
+.dots label{position:relative;cursor:pointer}
+.dots span{display:flex;align-items:center;gap:6px;padding:4px 10px 4px 4px;border:1px solid var(--line);border-radius:4px;font-size:13px}
+.dots input:checked+span{border-color:var(--accent);background:var(--accent-soft);font-weight:600}
+input[type=range]{width:100%;accent-color:var(--accent);margin:0}
+.check{display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer}
+.check input{accent-color:var(--accent);width:16px;height:16px;margin:0}
+.sub{display:flex;flex-direction:column;gap:12px;padding:12px;border-left:2px solid var(--line);margin-left:7px;border-top:0;border-right:0;border-bottom:0;min-width:0}
+.sub[disabled]{opacity:.45}
+select{font:inherit;font-size:14px;padding:6px 8px;border:1px solid var(--line);border-radius:4px;background:var(--surface);color:var(--ink);width:100%}
+
+.btn{font:inherit;font-size:13px;padding:6px 11px;border:1px solid var(--line);border-radius:4px;background:var(--surface);color:var(--ink);cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:var(--accent)}
+.btn:focus-visible,select:focus-visible,canvas:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btn.icon{min-width:34px;font-family:var(--f-mono)}
+.btn.small{align-self:flex-start;font-size:12.5px;padding:4px 9px}
+
+/* Karten */
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px 16px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.card-h{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.tools{display:flex;gap:6px;flex-wrap:wrap}
+.stage{position:relative;height:440px;background:var(--canvas);border-radius:4px;overflow:hidden;touch-action:none;cursor:grab}
+.stage:active{cursor:grabbing}
+.stage canvas{display:block;width:100%;height:100%}
+.card-f{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;font-size:13px}
+.checks{display:flex;flex-direction:column;gap:6px}
+.swaps summary{display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer;list-style:none;padding:8px 10px;border:1px solid var(--line);border-radius:4px}
+.swaps summary::-webkit-details-marker{display:none}
+.swaps summary::after{content:"▾";color:var(--muted);font-size:12px}
+.swaps[open] summary::after{content:"▴"}
+.swaps summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.swaps[open]{gap:10px}
+.count{font-family:var(--f-mono);font-size:11.5px;color:var(--accent);margin-left:auto}
+.swap-list{display:flex;flex-direction:column;gap:10px}
+.swap{display:flex;flex-direction:column;gap:4px}
+.swap-h{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600}
+.swap-h .sw{width:14px;height:14px}
+.swap select{font-size:13px;padding:5px 6px}
+.swap.changed select{border-color:var(--accent)}
+.badge{font-family:var(--f-mono);font-size:12px;padding:3px 8px;border:1px solid var(--line);border-radius:3px;color:var(--muted)}
+.layer-nav{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center}
+.layer-title{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.layer-title strong{font-family:var(--f-display);font-weight:500;font-size:24px;font-variant-numeric:tabular-nums}
+.planbox{overflow-x:auto;background:var(--canvas);border-radius:4px;padding:6px}
+.planbox canvas{display:block;margin:0 auto;cursor:crosshair}
+.info{font-size:13px;color:var(--muted);min-height:1.5em;font-variant-numeric:tabular-nums}
+.info b{color:var(--ink);font-weight:600}
+.chips{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.chips li{display:flex;align-items:center;gap:6px;font-size:12.5px;padding:3px 8px 3px 4px;border:1px solid var(--line);border-radius:3px;font-variant-numeric:tabular-nums}
+.chips .sw{width:14px;height:14px}
+
+/* Tabelle */
+.tbl{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:600;text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+td{padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td .blk{display:flex;align-items:center;gap:8px}
+td.id{font-family:var(--f-mono);font-size:12px;color:var(--muted)}
+tfoot td{font-weight:600;border-bottom:0}
+textarea{width:100%;min-height:200px;resize:vertical;font-family:var(--f-mono);font-size:12px;line-height:1.45;background:var(--sunken);color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:10px;white-space:pre;overflow:auto}
+.note{font-size:13.5px;color:var(--muted);max-width:65ch}
+.note code{font-family:var(--f-mono);font-size:12.5px;color:var(--ink);background:var(--sunken);padding:1px 4px;border-radius:3px}
+.toast{font-size:12.5px;color:var(--accent);min-height:1.2em}
+@media (max-width:520px){.stage{height:340px}.stats dd{font-size:16px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <h1 id="h1">Katzen<span>statue</span></h1>
+      <p>Bauvorlage für Minecraft, Ebene für Ebene von unten nach oben.</p>
+    </div>
+    <dl class="stats" id="stats"></dl>
+  </header>
+
+  <div class="app">
+    <aside class="panel" aria-label="Einstellungen">
+      <form id="form" autocomplete="off">
+        <div class="grp"><div class="lbl">Tier</div><div class="seg" id="g-animal" role="radiogroup" aria-label="Tier"></div></div>
+
+        <div class="grp"><div class="lbl">Haltung</div><div class="seg" id="g-pose" role="radiogroup" aria-label="Haltung"></div></div>
+
+        <div class="grp">
+          <div class="lbl"><label for="scale">Größe</label><output id="scaleOut" for="scale"></output></div>
+          <input type="range" id="scale" name="scale" min="0.8" max="2.8" step="0.1">
+        </div>
+
+        <div class="grp">
+          <div class="lbl">Fell</div>
+          <div class="coats" id="g-coat" role="radiogroup" aria-label="Fell"></div>
+          <button type="button" class="btn small" id="reroll" hidden>Flecken neu verteilen</button>
+        </div>
+
+        <div class="grp">
+          <div class="lbl">Blockart</div>
+          <div class="seg" id="g-family" role="radiogroup" aria-label="Blockart"></div>
+          <p class="hint" id="famHint"></p>
+        </div>
+
+        <details class="grp swaps" id="swapBox">
+          <summary><span class="lbl">Blöcke selbst wählen</span><span class="count" id="swapCount"></span></summary>
+          <p class="hint">Für jeden Teil der Figur kannst du einen anderen Block nehmen. „Standard“ nutzt die Farbe aus Fell und Blockart.</p>
+          <div class="swap-list" id="swapList"></div>
+          <button type="button" class="btn small" id="swapReset">Alle auf Standard</button>
+        </details>
+
+        <div class="grp"><div class="lbl">Augenfarbe</div><div class="dots" id="g-eyes" role="radiogroup" aria-label="Augenfarbe"></div></div>
+
+        <div class="grp"><div class="lbl">Schwanz</div><div class="seg" id="g-tail" role="radiogroup" aria-label="Schwanz"></div></div>
+
+        <div class="grp" id="grpHorns"><div class="lbl">Hörner</div><div class="seg" id="g-horns" role="radiogroup" aria-label="Hörner"></div></div>
+
+        <div class="grp" id="grpBase">
+          <div class="lbl">Unterseite der Katze</div>
+          <div class="seg" id="g-base" role="radiogroup" aria-label="Unterseite der Katze"></div>
+          <p class="hint">Wie breit die Katze selbst auf dem Boden aufliegt.</p>
+        </div>
+
+        <div class="grp">
+          <div class="lbl"><label for="head">Kopfgröße</label><output id="headOut" for="head"></output></div>
+          <input type="range" id="head" name="head" min="0.8" max="1.4" step="0.05">
+        </div>
+
+        <div class="grp">
+          <div class="lbl">Blickrichtung</div>
+          <div class="seg" id="g-facing" role="radiogroup" aria-label="Blickrichtung"></div>
+        </div>
+
+        <div class="grp">
+          <label class="check"><input type="checkbox" id="hollow" name="hollow"> Innen hohl bauen</label>
+          <p class="hint">Nur die sichtbare Hülle wird gebaut. Spart im Überlebensmodus viele Blöcke.</p>
+        </div>
+
+        <div class="grp">
+          <label class="check"><input type="checkbox" id="pedestal" name="pedestal"> Grundfläche (Sockel)</label>
+          <fieldset class="sub" id="pedOpts">
+            <div class="grp"><div class="lbl">Form</div><div class="seg" id="g-pedShape" role="radiogroup" aria-label="Form der Grundfläche"></div></div>
+            <div class="grp"><div class="lbl">Größe der Grundfläche</div><div class="seg" id="g-pedSize" role="radiogroup" aria-label="Größe der Grundfläche"></div></div>
+            <div class="grp" id="rowMargin">
+              <div class="lbl"><label for="pedMargin">Rand um die Figur</label><output id="pedMarginOut" for="pedMargin"></output></div>
+              <input type="range" id="pedMargin" name="pedMargin" min="0" max="8" step="1">
+            </div>
+            <div class="grp" id="rowW">
+              <div class="lbl"><label for="pedW">Breite (Ost–West)</label><output id="pedWOut" for="pedW"></output></div>
+              <input type="range" id="pedW" name="pedW" min="5" max="64" step="1">
+            </div>
+            <div class="grp" id="rowD">
+              <div class="lbl"><label for="pedD">Tiefe (Nord–Süd)</label><output id="pedDOut" for="pedD"></output></div>
+              <input type="range" id="pedD" name="pedD" min="5" max="64" step="1">
+            </div>
+            <p class="hint" id="pedHint"></p>
+            <div class="grp">
+              <div class="lbl"><label for="pedH">Höhe</label><output id="pedHOut" for="pedH"></output></div>
+              <input type="range" id="pedH" name="pedH" min="1" max="4" step="1">
+            </div>
+            <div class="grp">
+              <div class="lbl"><label for="pedMat">Material</label></div>
+              <select id="pedMat" name="pedMat"></select>
+            </div>
+          </fieldset>
+        </div>
+
+        <button type="button" class="btn" id="reset">Alles zurücksetzen</button>
+      </form>
+    </aside>
+
+    <main>
+      <section class="views">
+        <article class="card">
+          <div class="card-h">
+            <h2>Modell</h2>
+            <div class="tools">
+              <button type="button" class="btn icon" id="rotL" title="90° nach links drehen" aria-label="90 Grad nach links drehen">⟲</button>
+              <button type="button" class="btn icon" id="rotR" title="90° nach rechts drehen" aria-label="90 Grad nach rechts drehen">⟳</button>
+              <button type="button" class="btn icon" id="zoomOut" title="Verkleinern" aria-label="Verkleinern">−</button>
+              <button type="button" class="btn icon" id="zoomIn" title="Vergrößern" aria-label="Vergrößern">+</button>
+            </div>
+          </div>
+          <div class="stage" id="stage"><canvas id="cv3d" tabindex="0" aria-label="3D-Ansicht der Statue. Ziehen oder Pfeiltasten zum Drehen."></canvas></div>
+          <div class="card-f">
+            <div class="checks">
+              <label class="check"><input type="checkbox" id="world" name="world"> Auf Flachland-Welt zeigen</label>
+              <label class="check"><input type="checkbox" id="cut" name="cut"> Nur bis zur aktuellen Ebene zeigen</label>
+            </div>
+            <span class="muted">Ziehen zum Drehen</span>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-h">
+            <h2>Ebenenplan</h2>
+            <span class="badge" id="compass">N ↑ · Blick nach Norden</span>
+          </div>
+          <div class="layer-title">
+            <strong id="layerLbl">Ebene 1</strong>
+            <span class="muted" id="layerSub"></span>
+          </div>
+          <div class="layer-nav">
+            <button type="button" class="btn icon" id="down" aria-label="Eine Ebene tiefer">▼</button>
+            <input type="range" id="layer" name="layer" min="0" max="1" step="1" aria-label="Ebene wählen">
+            <button type="button" class="btn icon" id="up" aria-label="Eine Ebene höher">▲</button>
+          </div>
+          <div class="planbox" id="planBox"><canvas id="cvPlan" tabindex="0" aria-label="Draufsicht der aktuellen Ebene. Pfeiltasten hoch und runter wechseln die Ebene."></canvas></div>
+          <p class="info" id="cellInfo">Tippe auf ein Feld, um den Block zu sehen. Blasse Felder zeigen die Ebene darunter.</p>
+          <ul class="chips" id="layerChips" aria-label="Blöcke in dieser Ebene"></ul>
+        </article>
+      </section>
+
+      <section class="lower">
+        <article class="card">
+          <div class="card-h">
+            <h2>Materialliste</h2>
+            <button type="button" class="btn" id="copyMat">Liste kopieren</button>
+          </div>
+          <div class="tbl"><table id="matTable"></table></div>
+          <p class="toast" id="matToast" aria-live="polite"></p>
+        </article>
+
+        <article class="card">
+          <div class="card-h">
+            <h2>Befehle</h2>
+            <button type="button" class="btn" id="copyCmd">Befehle kopieren</button>
+          </div>
+          <p class="note">Die Nordwest-Ecke von Ebene 1 liegt bei <code>~1 ~ ~1</code>, also einen Block östlich und südlich von deiner Position. Nutze die Zeilen in Befehlsblöcken oder als <code>.mcfunction</code>-Datei in einem Datapack. Gleiche Blöcke sind zu <code>fill</code>-Rechtecken zusammengefasst.</p>
+          <label class="check"><input type="checkbox" id="slash" name="slash"> Mit „/“ am Zeilenanfang</label>
+          <textarea id="cmds" readonly spellcheck="false" aria-label="Minecraft-Befehle"></textarea>
+          <p class="toast" id="cmdToast" aria-live="polite"></p>
+        </article>
+      </section>
+    </main>
+  </div>
+</div>
+
+<script>
+(() => {
+'use strict';
+const $ = s => document.querySelector(s);
+
+/* ---------------- Blöcke ---------------- */
+const COLORS = ['white','light_gray','gray','black','brown','red','orange','yellow','lime','green','cyan','light_blue','blue','purple','magenta','pink'];
+const ADJ = {white:['Weißer','Weiße'],light_gray:['Hellgrauer','Hellgraue'],gray:['Grauer','Graue'],black:['Schwarzer','Schwarze'],brown:['Brauner','Braune'],
+  red:['Roter','Rote'],orange:['Oranger','Orange'],yellow:['Gelber','Gelbe'],lime:['Hellgrüner','Hellgrüne'],green:['Grüner','Grüne'],cyan:['Türkiser','Türkise'],
+  light_blue:['Hellblauer','Hellblaue'],blue:['Blauer','Blaue'],purple:['Violetter','Violette'],magenta:['Magenta','Magenta'],pink:['Rosa','Rosa']};
+const FAM = {concrete:{noun:'Beton',g:0,label:'Beton'}, wool:{noun:'Wolle',g:1,label:'Wolle'}, terracotta:{noun:'Keramik',g:1,label:'Keramik'}};
+const HEX = {
+  concrete:{white:'#CFD5D6',light_gray:'#7D7D73',gray:'#373A3E',black:'#080A0F',brown:'#603C20',red:'#8E2121',orange:'#E06101',yellow:'#F1AF15',
+    lime:'#5EA918',green:'#495B24',cyan:'#157788',light_blue:'#2489C7',blue:'#2D2F8F',purple:'#64209C',magenta:'#A9309F',pink:'#D5658F'},
+  wool:{white:'#E9ECEC',light_gray:'#8E8E86',gray:'#3E4447',black:'#141519',brown:'#724728',red:'#A12722',orange:'#F07613',yellow:'#F8C527',
+    lime:'#70B919',green:'#546D1B',cyan:'#158991',light_blue:'#3AAFD9',blue:'#35399D',purple:'#792AAC',magenta:'#BD44B3',pink:'#ED8DAC'},
+  terracotta:{white:'#D1B2A1',light_gray:'#876A61',gray:'#392A23',black:'#251610',brown:'#4D3323',red:'#8F3D2E',orange:'#A15325',yellow:'#BA8523',
+    lime:'#677534',green:'#4C532A',cyan:'#575B5B',light_blue:'#716C89',blue:'#4A3B5B',purple:'#764656',magenta:'#95576C',pink:'#A14E4E'}
+};
+const BLOCKS = {};
+for (const f in FAM) for (const c of COLORS) BLOCKS[c + '_' + f] = {de: ADJ[c][FAM[f].g] + ' ' + FAM[f].noun, hex: HEX[f][c]};
+/* Weitere Blöcke für Sockel und eigene Auswahl, nach Gruppen */
+const EXTRA = {
+  'Stein & Ziegel': {stone:['Stein','#7D7D7D'], cobblestone:['Bruchstein','#7A7A7A'], stone_bricks:['Steinziegel','#7B7B7B'], mossy_stone_bricks:['Bemooste Steinziegel','#6F775E'],
+    smooth_stone:['Glatter Stein','#A0A0A0'], andesite:['Andesit','#888888'], polished_andesite:['Polierter Andesit','#848685'], diorite:['Diorit','#BDBCBD'],
+    polished_diorite:['Polierter Diorit','#C0C1C2'], granite:['Granit','#956755'], polished_granite:['Polierter Granit','#9A6A59'], deepslate_bricks:['Tiefenschieferziegel','#464646'],
+    blackstone:['Schwarzstein','#2A2328'], polished_blackstone_bricks:['Polierte Schwarzsteinziegel','#2F2A31'], bricks:['Ziegelsteine','#976253'],
+    mud_bricks:['Schlammziegel','#89684F'], packed_mud:['Festgestampfter Schlamm','#8E6B50'], end_stone:['Endstein','#DBDE9E'], netherrack:['Netherrack','#612626'], obsidian:['Obsidian','#0F0A18']},
+  'Sand, Quarz & Schnee': {sandstone:['Sandstein','#D8CB9B'], smooth_sandstone:['Glatter Sandstein','#DCD09F'], red_sandstone:['Roter Sandstein','#BA631D'],
+    quartz_block:['Quarzblock','#EAE4DC'], smooth_quartz:['Glatter Quarzblock','#ECE6DF'], snow_block:['Schneeblock','#F9FEFE'], clay:['Ton','#A0A6B3'], terracotta:['Keramik','#985E43']},
+  'Holz & Natur': {oak_planks:['Eichenholzbretter','#A2834F'], spruce_planks:['Fichtenholzbretter','#735531'], birch_planks:['Birkenholzbretter','#C0AF79'],
+    dark_oak_planks:['Schwarzeichenholzbretter','#42291A'], hay_block:['Strohballen','#A68B0C'], moss_block:['Moosblock','#596E2D']},
+  'Edle Blöcke': {gold_block:['Goldblock','#F6D03D'], iron_block:['Eisenblock','#DCDCDC'], copper_block:['Kupferblock','#C06C50'], diamond_block:['Diamantblock','#62EDE4'],
+    emerald_block:['Smaragdblock','#2AB04F'], lapis_block:['Lapislazuliblock','#1F4396'], redstone_block:['Redstone-Block','#AF1805'], coal_block:['Kohleblock','#101010']},
+  'Leuchtend & Besonders': {glowstone:['Leuchtstein','#AB8654'], sea_lantern:['Seelaterne','#ACC8BE'], prismarine:['Prismarin','#639C97'], purpur_block:['Purpurblock','#A97DA9']}
+};
+for (const g in EXTRA) for (const k in EXTRA[g]) BLOCKS[k] = {de: EXTRA[g][k][0], hex: EXTRA[g][k][1]};
+const PEDS = Object.assign({}, EXTRA['Stein & Ziegel'], EXTRA['Sand, Quarz & Schnee']);
+const CATALOG_HTML =
+  Object.entries(FAM).map(([f, F]) => `<optgroup label="${F.label}">` + COLORS.map(c => `<option value="${c}_${f}">${BLOCKS[c + '_' + f].de}</option>`).join('') + '</optgroup>').join('') +
+  Object.entries(EXTRA).map(([g, list]) => `<optgroup label="${g}">` + Object.entries(list).map(([k, v]) => `<option value="${k}">${v[0]}</option>`).join('') + '</optgroup>').join('');
+// Flachland: Gras, zwei Schichten Erde, Grundgestein
+const GROUND = {grass:'#6FA544', dirt:'#866043', bedrock:'#575757'};
+
+/* Fell-Varianten: map legt Farben für einzelne Körperzonen fest, patches verteilt Flecken, stripe zeichnet Tigerstreifen */
+const CAT_COATS = {
+  orange_tabby:{de:'Rot getigert', fur:'orange', stripe:'brown', nose:'pink', earInner:'pink', map:{chest:'white',muzzle:'white',paw:'white'}},
+  grey_tabby:{de:'Grau getigert', fur:'light_gray', stripe:'gray', nose:'pink', earInner:'pink', map:{chest:'white',muzzle:'white',paw:'white'}},
+  black:{de:'Schwarz', fur:'black', nose:'gray', earInner:'gray', map:{}},
+  tuxedo:{de:'Smoking', fur:'black', nose:'pink', earInner:'pink', map:{chest:'white',muzzle:'white',paw:'white'}},
+  siamese:{de:'Siam', fur:'white', nose:'black', earInner:'pink', map:{ear:'brown',face:'brown',muzzle:'brown',paw:'brown',leg:'brown',tail:'brown'}},
+  white:{de:'Weiß', fur:'white', nose:'pink', earInner:'pink', map:{}},
+  calico:{de:'Glückskatze', fur:'white', patches:[['orange',0,0.37],['black',0.63,1]], patchScale:2.3, patchSkip:['muzzle','paw','chest'], nose:'pink', earInner:'pink', map:{}}
+};
+const COW_COATS = {
+  holstein:{de:'Schwarzbunt', fur:'white', patches:[['black',0,0.46]], patchScale:2.0, nose:'black', map:{muzzle:'pink',hoof:'gray',horn:'light_gray',udder:'pink',tailTip:'black'}},
+  red_pied:{de:'Rotbunt', fur:'white', patches:[['red',0,0.46]], patchScale:2.0, nose:'black', map:{muzzle:'pink',hoof:'gray',horn:'light_gray',udder:'pink',tailTip:'red'}},
+  brown:{de:'Braunvieh', fur:'brown', nose:'black', map:{muzzle:'light_gray',hoof:'black',horn:'white',udder:'pink',tailTip:'black'}},
+  highland:{de:'Hochlandrind', fur:'orange', nose:'black', map:{muzzle:'brown',hoof:'black',horn:'white',udder:'orange',tailTip:'brown'}},
+  angus:{de:'Schwarz', fur:'black', nose:'gray', map:{muzzle:'gray',hoof:'gray',horn:'light_gray',udder:'gray',tailTip:'black'}},
+  white:{de:'Weiß', fur:'white', nose:'gray', map:{muzzle:'pink',hoof:'gray',horn:'light_gray',udder:'pink',tailTip:'light_gray'}}
+};
+const EYES = [['lime','Grün'],['yellow','Gelb'],['light_blue','Blau'],['orange','Bernstein'],['black','Schwarz']];
+
+const ANIMALS = {
+  cat:{de:'Katze', h1:'Katzen', poses:[['sit','Sitzend'],['lie','Liegend']], tails:[['wrap','Um die Pfoten'],['up','Hochgestellt'],['back','Nach hinten']],
+       coats:CAT_COATS, defaults:{pose:'sit', tail:'wrap', coat:'orange_tabby', eyes:'lime'}},
+  cow:{de:'Kuh', h1:'Kuh', poses:[['stand','Stehend'],['graze','Grasend']], tails:[['hang','Hängend'],['side','Zur Seite']],
+       coats:COW_COATS, defaults:{pose:'stand', tail:'hang', coat:'holstein', eyes:'black'}}
+};
+
+const DEFAULTS = Object.assign({animal:'cat', scale:1.2, family:'concrete', head:1.0, facing:'N', hollow:false, base:'flat', horns:'short',
+  pedestal:true, pedShape:'rect', pedSize:'auto', pedMargin:1, pedW:20, pedD:20, pedH:1, pedMat:'stone_bricks',
+  seed:7, slash:true, cut:false, world:true, per:{}, swaps:{}}, ANIMALS.cat.defaults);
+const STORE = 'katzenstatue-v1';
+
+/* ---------------- Form aufbauen ---------------- */
+function seg(id, name, opts) {
+  $(id).innerHTML = opts.map(([v, l]) => `<label><input type="radio" name="${name}" id="${name}-${v}" value="${v}"><span>${l}</span></label>`).join('');
+}
+seg('#g-animal', 'animal', [['cat','Katze'],['cow','Kuh']]);
+seg('#g-family', 'family', [['concrete','Beton'],['wool','Wolle'],['terracotta','Keramik']]);
+seg('#g-facing', 'facing', [['N','Nord'],['E','Ost'],['S','Süd'],['W','West']]);
+seg('#g-horns', 'horns', [['none','Keine'],['short','Kurz'],['long','Lang']]);
+seg('#g-base', 'base', [['round','Rund'],['flat','Flach'],['wide','Breit']]);
+seg('#g-pedShape', 'pedShape', [['rect','Eckig'],['round','Rund']]);
+seg('#g-pedSize', 'pedSize', [['auto','Automatisch'],['custom','Eigene Maße']]);
+$('#g-eyes').innerHTML = EYES.map(([k, l]) => `<label><input type="radio" name="eyes" id="eyes-${k}" value="${k}"><span><i class="sw" style="background:${HEX.concrete[k]}"></i>${l}</span></label>`).join('');
+$('#pedMat').innerHTML = CATALOG_HTML;
+
+function buildAnimalUI() {
+  const A = ANIMALS[state.animal];
+  seg('#g-pose', 'pose', A.poses);
+  seg('#g-tail', 'tail', A.tails);
+  $('#g-coat').innerHTML = Object.entries(A.coats).map(([k, c]) => {
+    const firstMap = Object.values(c.map)[0];
+    const a = HEX.concrete[c.fur], b = HEX.concrete[c.stripe || (c.patches && c.patches[0][0]) || firstMap || c.fur];
+    const third = c.patches && c.patches[1] ? HEX.concrete[c.patches[1][0]] : b;
+    return `<label><input type="radio" name="coat" id="coat-${k}" value="${k}"><span><i class="sw" style="background:linear-gradient(135deg,${a} 0 50%,${b} 50% 75%,${third} 75%)"></i>${c.de}</span></label>`;
+  }).join('');
+  $('#grpHorns').hidden = state.animal !== 'cow';
+  $('#grpBase').hidden = state.animal !== 'cat';
+  $('#h1').innerHTML = `${A.h1}<span>statue</span>`;
+}
+
+const form = $('#form');
+let state = loadState();
+
+function validAnimalState(s) {
+  const A = ANIMALS[s.animal];
+  if (!A.poses.some(p => p[0] === s.pose)) s.pose = A.defaults.pose;
+  if (!A.tails.some(p => p[0] === s.tail)) s.tail = A.defaults.tail;
+  if (!A.coats[s.coat]) s.coat = A.defaults.coat;
+  if (!EYES.some(e => e[0] === s.eyes)) s.eyes = A.defaults.eyes;
+  return s;
+}
+function loadState() {
+  try {
+    const s = JSON.parse(localStorage.getItem(STORE) || 'null');
+    if (s && typeof s === 'object') { const m = Object.assign({}, DEFAULTS, s); if (!ANIMALS[m.animal]) m.animal = 'cat'; if (!m.per || typeof m.per !== 'object') m.per = {};
+      m.swaps = (m.swaps && typeof m.swaps === 'object') ? Object.fromEntries(Object.entries(m.swaps).filter(([, b]) => BLOCKS[b])) : {};
+      if (!BLOCKS[m.pedMat]) m.pedMat = DEFAULTS.pedMat;
+      return validAnimalState(m); }
+  } catch (e) {}
+  return Object.assign({}, DEFAULTS, {per: {}, swaps: {}});
+}
+function saveState() { try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (e) {} }
+
+const RADIOS = ['animal','pose','family','tail','facing','coat','eyes','horns','base','pedShape','pedSize'];
+function writeForm() {
+  for (const n of RADIOS) { const el = document.getElementById(n + '-' + state[n]); if (el) el.checked = true; }
+  for (const n of ['scale','head','pedH','pedMargin','pedW','pedD']) $('#' + n).value = state[n];
+  $('#pedMat').value = state.pedMat; $('#hollow').checked = state.hollow; $('#pedestal').checked = state.pedestal;
+  $('#slash').checked = state.slash; $('#cut').checked = state.cut; $('#world').checked = state.world;
+}
+function readForm() {
+  const fd = new FormData(form);
+  for (const n of RADIOS) if (n !== 'animal' && fd.get(n)) state[n] = fd.get(n);
+  for (const n of ['scale','head','pedH','pedMargin','pedW','pedD']) state[n] = +$('#' + n).value;
+  state.pedMat = $('#pedMat').value; state.hollow = $('#hollow').checked; state.pedestal = $('#pedestal').checked;
+}
+function switchAnimal(a) {
+  if (a === state.animal) return;
+  state.per[state.animal] = {pose: state.pose, tail: state.tail, coat: state.coat, eyes: state.eyes, swaps: state.swaps};
+  state.animal = a;
+  Object.assign(state, ANIMALS[a].defaults, {swaps: {}}, state.per[a] || {});
+  validAnimalState(state);
+  buildAnimalUI(); writeForm();
+}
+
+/* ---------------- Formen ---------------- */
+const ell = (cx, cy, cz, rx, ry, rz) => (x, y, z) => { const a = (x - cx) / rx, b = (y - cy) / ry, c = (z - cz) / rz; return a * a + b * b + c * c <= 1; };
+const ellS = (cx, cy, cz, rx, ry, rz) => { const f = ell(cx, cy, cz, rx, ry, rz); return (x, y, z) => f(Math.abs(x), y, z); };
+// Ellipsoid mit breiter, flacher Unterseite: die Statue steht auf einer vollen Grundfläche statt auf einer Rundung
+// k bestimmt, wie stark die Unterseite abgeflacht ist (1 = rund, kleiner = breiter am Boden)
+let flatK = 0.55;
+const flat = (cx, cy, cz, rx, ry, rz, sym) => (x, y, z) => {
+  const a = ((sym ? Math.abs(x) : x) - cx) / rx, b = (y - cy) / ry * (y < cy ? flatK : 1), c = (z - cz) / rz;
+  return y >= 0 && a * a + b * b + c * c <= 1;
+};
+// Superellipsoid: kantiger als ein Ellipsoid, passend für den Rumpf einer Kuh
+const sell = (cx, cy, cz, rx, ry, rz, p) => (x, y, z) => Math.abs((x - cx) / rx) ** p + Math.abs((y - cy) / ry) ** p + Math.abs((z - cz) / rz) ** p <= 1;
+function segDist(px, py, pz, a, b) {
+  const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], L2 = dx * dx + dy * dy + dz * dz;
+  let t = L2 ? ((px - a[0]) * dx + (py - a[1]) * dy + (pz - a[2]) * dz) / L2 : 0; t = t < 0 ? 0 : t > 1 ? 1 : t;
+  const qx = a[0] + dx * t - px, qy = a[1] + dy * t - py, qz = a[2] + dz * t - pz;
+  return [Math.sqrt(qx * qx + qy * qy + qz * qz), t];
+}
+function tube(pts, r) {
+  const segs = []; let tot = 0;
+  for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); segs.push([a, b, tot, L]); tot += L; }
+  const f = (x, y, z) => { let best = 1e9, s = 0; for (const g of segs) { const [d, t] = segDist(x, y, z, g[0], g[1]); if (d < best) { best = d; s = g[2] + t * g[3]; } } return best <= r ? s / tot : -1; };
+  f.len = tot; f.maxY = Math.max(...pts.map(p => p[1])) + r;
+  return f;
+}
+
+/* Modelle in Einheiten: Figur schaut nach -z (Norden), y = oben */
+const makeModel = (st, step) => st.animal === 'cow' ? makeCow(st, step) : makeCat(st, step);
+
+function makeCow(st, step) {
+  const hs = st.head, graze = st.pose === 'graze', thin = r => Math.max(r, step * 0.55);
+  const legF = tube([[1.45, 0.3, -3.0], [1.45, 4.6, -3.0]], 0.8), legB = tube([[1.45, 0.3, 3.2], [1.45, 4.8, 3.2]], 0.82);
+  const shoulder = ellS(1.35, 5.0, -3.0, 1.0, 1.4, 1.3), thigh = ellS(1.45, 4.9, 3.0, 1.1, 1.6, 1.7);
+  const body = sell(0, 5.8, 0.1, 2.6, 2.0, 4.7, 2.6);
+  const udder = ell(0, 3.75, 2.6, 1.0, 0.75, 1.0);
+  const hc = graze ? [0, 3.0, -6.0] : [0, 7.6, -5.9];
+  const neck = tube(graze ? [[0, 6.4, -3.4], [0, 4.4, -5.0], [0, 3.4, -5.6]] : [[0, 6.5, -3.4], [0, 7.3, -5.0]], 1.45);
+  const head = ell(hc[0], hc[1], hc[2], 1.35 * hs, 1.55 * hs, 1.6 * hs);
+  const snY = hc[1] - (graze ? 1.3 : 1.1) * hs, snZ = hc[2] - (graze ? 1.0 : 1.3) * hs;
+  const muzzle = ell(0, snY, snZ, 1.3 * hs, 0.95 * hs, 1.0 * hs);
+  const ear = ellS(1.75 * hs, hc[1] + 0.7 * hs, hc[2] + 0.35 * hs, 0.8 * hs, thin(0.32 * hs), thin(0.42 * hs));
+  const hb = [1.0 * hs, hc[1] + 1.3 * hs, hc[2] + 0.2 * hs];
+  const hornPts = {
+    short: [hb, [1.75 * hs, hc[1] + 1.6 * hs, hc[2] + 0.2 * hs], [2.05 * hs, hc[1] + 2.15 * hs, hc[2]]],
+    long:  [hb, [2.0 * hs, hc[1] + 1.55 * hs, hc[2] + 0.2 * hs], [2.9 * hs, hc[1] + 1.75 * hs, hc[2] + 0.1 * hs], [3.4 * hs, hc[1] + 2.4 * hs, hc[2] - 0.2 * hs]]
+  }[st.horns];
+  const horn = hornPts ? tube(hornPts, thin(0.4 * hs)) : null;
+  const tailPts = {
+    hang: [[0, 7.0, 4.4], [0, 6.3, 5.25], [0, 4.2, 5.3], [0, 2.9, 5.2]],
+    side: [[0, 7.0, 4.4], [0.7, 6.5, 5.35], [1.9, 5.2, 5.2], [2.6, 3.8, 4.6]]
+  }[st.tail];
+  const tail = tube(tailPts, thin(0.38)), end = tailPts[tailPts.length - 1];
+  const tuft = ell(end[0], end[1] - 0.35, end[2], thin(0.6), 0.75, thin(0.6));
+  function test(x, y, z) {
+    const ax = Math.abs(x);
+    if (muzzle(x, y, z)) return {zone: 'muzzle'};
+    if (horn && horn(ax, y, z) >= 0) return {zone: 'horn'};
+    if (ear(x, y, z)) return {zone: 'ear'};
+    if (head(x, y, z)) return {zone: 'head'};
+    if (udder(x, y, z)) return {zone: 'udder'};
+    if (legF(ax, y, z) >= 0 || legB(ax, y, z) >= 0) return {zone: y < 1.0 ? 'hoof' : 'leg'};
+    if (tuft(x, y, z)) return {zone: 'tailTip'};
+    const t = tail(x, y, z);
+    if (t >= 0 && !body(x, y, z)) return {zone: 'tail', t};
+    if (neck(x, y, z) >= 0) return {zone: 'neck'};
+    if (body(x, y, z) || shoulder(x, y, z) || thigh(x, y, z)) return {zone: 'body'};
+    return null;
+  }
+  const ex = 1.0 * hs, ey = hc[1] + 0.35 * hs;
+  return {
+    test, hs, headCy: hc[1], tailLen: tail.len,
+    yMax: Math.max(hc[1] + 1.6 * hs, hornPts ? hc[1] + 2.9 * hs : 0, 8.0, tail.maxY) + 0.5,
+    eyes: [-1, 1].map(s => ({x: s * ex, y: ey, rx: 0.42 * hs, ry: 0.4 * hs})), eyeZones: ['head'],
+    noses: [-1, 1].map(s => ({x: s * 0.5 * hs, y: snY + 0.1 * hs, rx: 0.3 * hs, ry: 0.28 * hs})), noseZones: ['muzzle']
+  };
+}
+
+function makeCat(st, step) {
+  flatK = {round: 1, flat: 0.55, wide: 0.35}[st.base] || 0.55;
+  const hs = st.head, sit = st.pose === 'sit';
+  const neckY = sit ? 8.4 : 4.2, headZ = sit ? -1.4 : -3.6, headCy = neckY + 2.2 * hs;
+  const head = ell(0, headCy, headZ, 3.1 * hs, 2.7 * hs, 2.7 * hs);
+  const mCy = headCy - 1.0 * hs, mZ = headZ - 2.35 * hs;
+  const muzzle = ell(0, mCy, mZ, 1.45 * hs, 0.95 * hs, 0.95 * hs);
+  const eBy = headCy + 1.5 * hs, eH = 2.7 * hs, eCx = 1.75 * hs, eCz = headZ + 0.25 * hs, eHw = 1.25 * hs, eHd = Math.max(0.55 * hs, step * 0.55), eTilt = 0.35 * hs;
+  const ear = (x, y, z) => { const t = (y - eBy) / eH; if (t < 0 || t > 1 || Math.abs(z - eCz) > eHd) return false; return Math.abs(Math.abs(x) - (eCx + eTilt * t)) <= eHw * (1 - t) + step * 0.22; };
+  const tr = Math.max(0.85, step * 0.6);
+  let body, chest, chestZ, haunch, legs = null, paws, tailPts;
+  if (sit) {
+    body = flat(0, 3.0, 1.0, 3.3, 3.0, 3.4);
+    chest = ell(0, 6.6, -0.6, 2.5, 3.1, 2.3); chestZ = -0.6;
+    haunch = flat(2.4, 2.3, 1.6, 1.6, 2.3, 2.7, true);
+    legs = tube([[1.35, 6.0, -1.9], [1.35, 0.9, -2.9]], 0.95);
+    paws = ellS(1.35, 0.55, -3.2, 1.0, 0.6, 1.25);
+    tailPts = {
+      wrap: [[0, 1.2, 3.4], [2.4, 0.8, 3.9], [4.3, 0.75, 1.8], [4.3, 0.75, -1.2], [3.3, 0.75, -3.5], [2.2, 0.75, -4.4]],
+      up:   [[0, 1.6, 3.6], [0.2, 3.0, 5.0], [0.4, 5.2, 5.4], [0.6, 7.6, 5.0], [1.3, 9.3, 4.1], [2.3, 9.8, 3.5]],
+      back: [[0, 1.2, 3.4], [0, 0.8, 5.6], [0.3, 0.75, 7.8], [1.2, 0.75, 9.6]]
+    }[st.tail];
+  } else {
+    body = flat(0, 2.7, 1.2, 3.3, 2.7, 4.8);
+    chest = flat(0, 2.4, -2.6, 2.8, 2.4, 1.8); chestZ = -2.6;
+    haunch = flat(2.6, 1.9, 3.2, 1.3, 1.9, 2.4, true);
+    paws = ellS(1.3, 0.55, -4.8, 0.95, 0.6, 1.2);
+    tailPts = {
+      wrap: [[0, 1.4, 5.6], [2.6, 0.8, 5.4], [3.9, 0.75, 3.0], [3.9, 0.75, -0.2], [3.5, 0.75, -3.2], [2.6, 0.75, -5.0]],
+      up:   [[0, 2.2, 5.4], [0, 4.0, 6.6], [0.3, 6.0, 6.6], [1.1, 7.3, 5.9]],
+      back: [[0, 1.4, 5.4], [0, 0.8, 7.6], [0.4, 0.75, 9.6], [1.3, 0.75, 11.0]]
+    }[st.tail];
+  }
+  const tail = tube(tailPts, tr);
+  const isFace = (x, y, z) => z < headZ - 1.4 * hs && Math.abs(x) < 2.1 * hs && y < headCy + 1.1 * hs;
+  function test(x, y, z) {
+    const ax = Math.abs(x);
+    if (muzzle(x, y, z)) return {zone: 'muzzle'};
+    if (ear(x, y, z)) return {zone: 'ear'};
+    if (head(x, y, z)) return {zone: isFace(x, y, z) ? 'face' : 'head'};
+    if (paws(x, y, z)) return {zone: 'paw'};
+    if (legs && legs(ax, y, z) >= 0) return {zone: 'leg'};
+    const t = tail(x, y, z);
+    if (t >= 0 && !body(x, y, z)) return {zone: 'tail', t};
+    if (chest(x, y, z)) return {zone: (z < chestZ && ax < 1.8) ? 'chest' : 'body'};
+    if (haunch(x, y, z)) return {zone: 'haunch'};
+    if (body(x, y, z)) return {zone: 'body'};
+    return null;
+  }
+  return {
+    test, hs, headCy, tailLen: tail.len,
+    yMax: Math.max(eBy + eH, tail.maxY) + 0.5,
+    eyes: [-1, 1].map(s => ({x: s * 1.25 * hs, y: headCy + 0.5 * hs, rx: 0.62 * hs, ry: 0.55 * hs})), eyeZones: ['head', 'face'],
+    noses: [{x: 0, y: mCy + 0.62 * hs, rx: 0.38 * hs, ry: 0.3 * hs}], noseZones: ['muzzle', 'head', 'face']
+  };
+}
+
+/* ---------------- Muster ---------------- */
+const frac = v => v - Math.floor(v);
+function hash3(i, j, k, seed) {
+  let h = Math.imul(i, 374761393) ^ Math.imul(j, 668265263) ^ Math.imul(k, 1274126177) ^ Math.imul(seed, 1442695041);
+  h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return (h >>> 0) / 4294967295;
+}
+function noise3(x, y, z, seed) {
+  const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z), fx = x - xi, fy = y - yi, fz = z - zi;
+  const s = t => t * t * (3 - 2 * t), u = s(fx), v = s(fy), w = s(fz);
+  const L = (a, b, t) => a + (b - a) * t, h = (a, b, c) => hash3(xi + a, yi + b, zi + c, seed);
+  return L(L(L(h(0,0,0), h(1,0,0), u), L(h(0,1,0), h(1,1,0), u), v), L(L(h(0,0,1), h(1,0,1), u), L(h(0,1,1), h(1,1,1), u), v), w);
+}
+function coatColor(c, v, M, per, seed) {
+  let z = v.zone; if (z === 'face' && !c.map.face) z = 'head';
+  if (c.map[z]) return c.map[z];
+  if (c.patches) {
+    if ((c.patchSkip || []).includes(z)) return c.fur;
+    const s = c.patchScale || 2.2, n = noise3(v.x / s, v.y / s, v.z / s, seed);
+    for (const [col, lo, hi] of c.patches) if (n >= lo && n < hi) return col;
+    return c.fur;
+  }
+  if (c.stripe) {
+    if (z === 'tail') return (v.t > 0.86 || frac(v.t * M.tailLen / per) < 0.42) ? c.stripe : c.fur;
+    if (z === 'head') return (v.y > M.headCy + 0.55 * M.hs && Math.abs(v.x) < 1.7 * M.hs && frac((Math.abs(v.x) + per * 0.22) / (per * 0.9)) < 0.4) ? c.stripe : c.fur;
+    if (z === 'body' || z === 'haunch' || z === 'leg') return frac((v.y + 0.45 * Math.abs(v.x) + 0.2 * v.z) / per) < 0.36 ? c.stripe : c.fur;
+  }
+  return c.fur;
+}
+
+/* ---------------- Voxel-Berechnung ---------------- */
+const ZONE_LABEL = {body:'Fell', haunch:'Fell', head:'Fell', neck:'Fell', face:'Gesicht', leg:'Beine', tail:'Schwanz', chest:'Brust', muzzle:'Schnauze',
+  paw:'Pfoten', ear:'Ohren', eye:'Augen', pupil:'Pupillen', nose:'Nase', horn:'Hörner', hoof:'Hufe', udder:'Euter', tailTip:'Schwanzspitze'};
+function compute(st) {
+  const step = 1 / st.scale, M = makeModel(st, step), coat = ANIMALS[st.animal].coats[st.coat];
+  const iMax = Math.ceil(6.8 / step), jMax = Math.ceil(M.yMax / step), k0 = Math.floor(-11 / step), k1 = Math.ceil(12.5 / step);
+  const key = (i, j, k) => i + ',' + j + ',' + k;
+  const V = new Map();
+  for (let j = 0; j < jMax; j++) { const y = (j + 0.5) * step;
+    for (let k = k0; k <= k1; k++) { const z = (k + 0.5) * step;
+      for (let i = -iMax; i <= iMax; i++) { const x = i * step, r = M.test(x, y, z);
+        if (r) { r.x = x; r.y = y; r.z = z; r.i = i; r.j = j; r.k = k; V.set(key(i, j, k), r); } } } }
+
+  // Eingeschlossene Lücken jeder Ebene füllen, damit vor allem die Grundfläche lückenlos ist
+  for (let j = 0; j < jMax; j++) {
+    const outside = new Set(), stack = [];
+    for (let i = -iMax - 1; i <= iMax + 1; i++) for (const k of [k0 - 1, k1 + 1]) stack.push([i, k]);
+    for (let k = k0 - 1; k <= k1 + 1; k++) for (const i of [-iMax - 1, iMax + 1]) stack.push([i, k]);
+    while (stack.length) {
+      const [i, k] = stack.pop(), q = i + ',' + k;
+      if (i < -iMax - 1 || i > iMax + 1 || k < k0 - 1 || k > k1 + 1 || outside.has(q) || V.has(key(i, j, k))) continue;
+      outside.add(q); stack.push([i + 1, k], [i - 1, k], [i, k + 1], [i, k - 1]);
+    }
+    for (let k = k0; k <= k1; k++) for (let i = -iMax; i <= iMax; i++) {
+      if (V.has(key(i, j, k)) || outside.has(i + ',' + k)) continue;
+      let src = null; // Farbe vom Block darüber, sonst vom Nachbarn
+      for (let jj = j + 1; jj < jMax && !src; jj++) src = V.get(key(i, jj, k));
+      src = src || V.get(key(i + 1, j, k)) || V.get(key(i - 1, j, k)) || V.get(key(i, j, k + 1)) || V.get(key(i, j, k - 1));
+      V.set(key(i, j, k), {zone: src.zone, t: src.t, x: i * step, y: (j + 0.5) * step, z: (k + 0.5) * step, i, j, k});
+    }
+  }
+
+  // vorderster Block einer Spalte (von Norden gesehen) bekommt Augen / Nase
+  const paintFront = (i, j, zones, mark) => {
+    for (let k = k0; k <= k1; k++) { const v = V.get(key(i, j, k)); if (v) { if (zones.includes(v.zone)) v.zone = mark; return; } }
+  };
+  const ellCells = (cx, cy, rx, ry) => {
+    const out = [], i0 = Math.floor((cx - rx) / step) - 1, i1 = Math.ceil((cx + rx) / step) + 1, j0 = Math.floor((cy - ry) / step) - 1, j1 = Math.ceil((cy + ry) / step) + 1;
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const a = (i * step - cx) / rx, b = ((j + 0.5) * step - cy) / ry; if (a * a + b * b <= 1) out.push([i, j]); }
+    return out;
+  };
+  const spots = (e) => {
+    const ci = Math.sign(e.x) * Math.round(Math.abs(e.x) / step);
+    let cells = ellCells(e.x, e.y, e.rx, e.ry);
+    if (!cells.length) cells = [[ci, Math.max(0, Math.round(e.y / step - 0.5))]];
+    return {cells, ci, wide: new Set(cells.map(c => c[0])).size >= 3};
+  };
+  for (const e of M.eyes) { const s = spots(e); for (const [i, j] of s.cells) paintFront(i, j, M.eyeZones, s.wide && i === s.ci ? 'pupil' : 'eye'); }
+  for (const n of M.noses) for (const [i, j] of spots(n).cells) paintFront(i, j, M.noseZones, 'nose');
+  if (coat.earInner) for (const v of V.values()) if (v.zone === 'ear' && !V.has(key(v.i, v.j, v.k - 1))) {
+    const l = V.get(key(v.i - 1, v.j, v.k)), r = V.get(key(v.i + 1, v.j, v.k));
+    if (l && r && l.zone === 'ear' && r.zone === 'ear') v.inner = true;
+  }
+
+  const fam = st.family, dFam = fam === 'terracotta' ? 'concrete' : fam, per = Math.max(1.6, step * 2.4);
+  let cells = [];
+  let minI = 1e9, maxI = -1e9, minK = 1e9, maxK = -1e9, maxJ = 0;
+  const roles = {}; // Standard-Block → welche Körperteile ihn nutzen, für „Blöcke selbst wählen“
+  const zoneLabel = Object.assign({}, ZONE_LABEL, st.animal === 'cow' ? {nose: 'Nüstern'} : {});
+  for (const v of V.values()) {
+    let id, label = v.inner ? 'Innenohren' : zoneLabel[v.zone] || 'Fell';
+    if (v.zone === 'eye') id = st.eyes + '_' + dFam;
+    else if (v.zone === 'pupil') id = 'black_' + dFam;
+    else if (v.zone === 'nose') id = coat.nose + '_' + dFam;
+    else if (v.inner) id = coat.earInner + '_' + dFam;
+    else {
+      const col = coatColor(coat, v, M, per, st.seed);
+      if (col !== coat.fur && !coat.map[v.zone] && !(v.zone === 'face' && coat.map.face)) label = coat.stripe ? 'Streifen' : 'Flecken';
+      id = col + '_' + fam;
+    }
+    const r = roles[label] || (roles[label] = {n: 0, ids: {}}); r.n++; r.ids[id] = (r.ids[id] || 0) + 1;
+    if (st.swaps[label] && BLOCKS[st.swaps[label]]) id = st.swaps[label];
+    cells.push([v.i, v.j, v.k, id]);
+    if (v.i < minI) minI = v.i; if (v.i > maxI) maxI = v.i; if (v.k < minK) minK = v.k; if (v.k > maxK) maxK = v.k; if (v.j > maxJ) maxJ = v.j;
+  }
+  const statueH = maxJ + 1, pedH = st.pedestal ? st.pedH : 0;
+  let ped = null;
+  if (st.pedestal) {
+    // Grundfläche: eckig oder rund, automatisch mit Rand oder in eigenen Maßen. Sie wächst, bis die ganze Figur darauf passt.
+    const proj = [...new Set(cells.map(c => c[0] + ',' + c[2]))].map(s => s.split(',').map(Number));
+    const fw = maxI - minI + 1, fd = maxK - minK + 1, swap = st.facing === 'E' || st.facing === 'W', round = st.pedShape === 'round';
+    const place = (w, d) => ({i0: minI - Math.floor((w - fw) / 2), k0: minK - Math.floor((d - fd) / 2)});
+    const inside = (i, k, w, d, p) => {
+      if (i < p.i0 || i > p.i0 + w - 1 || k < p.k0 || k > p.k0 + d - 1) return false;
+      if (!round) return true;
+      const a = (i - (p.i0 + (w - 1) / 2)) / (w / 2), b = (k - (p.k0 + (d - 1) / 2)) / (d / 2);
+      return a * a + b * b <= 1.02;
+    };
+    const misses = (w, d) => { const p = place(w, d); let mi = 0, mk = 0;
+      for (const [i, k] of proj) if (!inside(i, k, w, d, p)) { const a = Math.abs(i - (p.i0 + (w - 1) / 2)) / w, b = Math.abs(k - (p.k0 + (d - 1) / 2)) / d; if (a >= b) mi++; else mk++; }
+      return [mi, mk]; };
+    const custom = st.pedSize === 'custom';
+    const reqW = swap ? st.pedD : st.pedW, reqD = swap ? st.pedW : st.pedD;
+    let w = custom ? reqW : fw, d = custom ? reqD : fd;
+    w = Math.max(w, fw); d = Math.max(d, fd);
+    for (let g = 0; g < 200; g++) { const [mi, mk] = misses(w, d); if (!mi && !mk) break; if (mi) w++; if (mk) d++; }
+    if (!custom) { w += 2 * st.pedMargin; d += 2 * st.pedMargin; }
+    const p = place(w, d);
+    for (let j = -pedH; j < 0; j++) for (let i = p.i0; i < p.i0 + w; i++) for (let k = p.k0; k < p.k0 + d; k++) if (inside(i, k, w, d, p)) cells.push([i, j, k, st.pedMat]);
+    ped = {w: swap ? d : w, d: swap ? w : d, adjusted: custom && (w !== reqW || d !== reqD)};
+  }
+  if (st.hollow) {
+    const S = new Set(cells.map(c => key(c[0], c[1], c[2])));
+    cells = cells.filter(([i, j, k]) => !(S.has(key(i + 1, j, k)) && S.has(key(i - 1, j, k)) && S.has(key(i, j + 1, k)) && S.has(key(i, j - 1, k)) && S.has(key(i, j, k + 1)) && S.has(key(i, j, k - 1))));
+  }
+  // Drehen: Modell schaut nach Norden (-z); Minecraft: +x = Osten, +z = Süden
+  const rot = {N: (x, z) => [x, z], S: (x, z) => [-x, -z], E: (x, z) => [-z, x], W: (x, z) => [z, -x]}[st.facing];
+  let mx = 1e9, my = 1e9, mz = 1e9, Mx = -1e9, My = -1e9, Mz = -1e9;
+  const out = cells.map(([i, j, k, id]) => { const [x, z] = rot(i, k);
+    if (x < mx) mx = x; if (x > Mx) Mx = x; if (j < my) my = j; if (j > My) My = j; if (z < mz) mz = z; if (z > Mz) Mz = z; return [x, j, z, id]; });
+  const W = Mx - mx + 1, H = My - my + 1, D = Mz - mz + 1;
+  const pal = [null], palIdx = {}, grid = new Uint16Array(W * H * D), blocks = [], counts = {};
+  for (const [x0, y0, z0, id] of out) {
+    if (!(id in palIdx)) { palIdx[id] = pal.length; pal.push(id); }
+    const x = x0 - mx, y = y0 - my, z = z0 - mz, p = palIdx[id];
+    grid[(y * D + z) * W + x] = p; blocks.push({x, y, z, p}); counts[id] = (counts[id] || 0) + 1;
+  }
+  // je Körperteil: Name und sein häufigster Standard-Block
+  const roleList = Object.entries(roles).sort((a, b) => b[1].n - a[1].n)
+    .map(([label, r]) => [label, Object.entries(r.ids).sort((a, b) => b[1] - a[1])[0][0]]);
+  return {W, H, D, grid, pal, blocks, counts, total: blocks.length, statueH, pedH, ped, roles: roleList};
+}
+
+/* ---------------- Farben ---------------- */
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const rgbOf = hex => { const n = parseInt(hex.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+function shade(hex, f) {
+  let [r, g, b] = rgbOf(hex);
+  r = Math.max(r, 22); g = Math.max(g, 22); b = Math.max(b, 26); // ganz dunkle Blöcke bleiben erkennbar
+  return `rgb(${Math.min(255, r * f) | 0},${Math.min(255, g * f) | 0},${Math.min(255, b * f) | 0})`;
+}
+
+/* ---------------- Zustand Ansicht ---------------- */
+let R = null, layer = 0;
+const view = {yaw: -0.62, pitch: 0.5, zoom: 1};
+const facingYaw = {N: 0, E: -Math.PI / 2, S: Math.PI, W: Math.PI / 2};
+let lastFacing = state.facing;
+let hover = null;
+
+function fitCanvas(cv, w, h) {
+  const d = window.devicePixelRatio || 1;
+  if (cv.width !== Math.round(w * d) || cv.height !== Math.round(h * d)) { cv.width = Math.round(w * d); cv.height = Math.round(h * d); }
+  cv.style.width = w + 'px'; cv.style.height = h + 'px';
+  const ctx = cv.getContext('2d'); ctx.setTransform(d, 0, 0, d, 0, 0); return ctx;
+}
+
+/* ---------------- 3D-Ansicht ---------------- */
+function draw3D() {
+  const cv = $('#cv3d'), st = $('#stage'), w = st.clientWidth, h = st.clientHeight;
+  if (!w || !h || !R) return;
+  const ctx = fitCanvas(cv, w, h);
+  if (state.world) {
+    const sky = ctx.createLinearGradient(0, 0, 0, h);
+    sky.addColorStop(0, css('--sky-top')); sky.addColorStop(1, css('--sky-bottom'));
+    ctx.fillStyle = sky;
+  } else ctx.fillStyle = css('--canvas');
+  ctx.fillRect(0, 0, w, h);
+  const {W, H, D, grid, pal, blocks} = R;
+  const maxY = state.cut ? layer : H - 1;
+  const cy = Math.cos(view.yaw), sy = Math.sin(view.yaw), cp = Math.cos(view.pitch), sp = Math.sin(view.pitch);
+  const mx = W / 2, my = H / 2, mz = D / 2;
+  const s = Math.min(w, h) * 0.47 / (0.5 * Math.sqrt(W * W + H * H + D * D)) * view.zoom;
+  const ox = w / 2, oy = h / 2 + 6;
+  const P = (x, y, z) => { x -= mx; y -= my; z -= mz; const xr = x * cy - z * sy, zr = x * sy + z * cy; return [ox + xr * s, oy - (y * cp + zr * sp) * s]; };
+  const filled = (x, y, z) => x >= 0 && x < W && z >= 0 && z < D && y >= 0 && y <= maxY && grid[(y * D + z) * W + x] !== 0;
+  const sides = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([nx, nz]) => ({nx, nz, vis: nx * sy + nz * cy < -1e-6, f: 0.74 + 0.15 * (nx * cy - nz * sy)}));
+
+  const quad = (q, fill, stroke) => {
+    ctx.beginPath(); ctx.moveTo(q[0][0], q[0][1]); for (let i = 1; i < q.length; i++) ctx.lineTo(q[i][0], q[i][1]); ctx.closePath();
+    ctx.fillStyle = fill; ctx.fill(); ctx.strokeStyle = stroke || fill; ctx.lineWidth = stroke ? 1 : 0.6; ctx.stroke();
+  };
+  if (state.world) {
+    // Flachland: eine Grasschicht, zwei Schichten Erde, Grundgestein – rundherum ein Stück Welt
+    const pad = 10, x0 = -pad, x1 = W + pad, z0 = -pad, z1 = D + pad;
+    const vary = (x, z, salt) => 0.93 + 0.12 * hash3(x, salt, z, 11);
+    const line = s >= 6 ? 'rgba(0,0,0,.10)' : null;
+    const layers = [[-1, GROUND.dirt, true], [-2, GROUND.dirt], [-3, GROUND.dirt], [-4, GROUND.bedrock]];
+    for (const sd of sides) {
+      if (!sd.vis) continue;
+      for (const [y, hex, grassTop] of layers) {
+        const along = sd.nx ? [z0, z1] : [x0, x1];
+        for (let t = along[0]; t < along[1]; t++) {
+          const x = sd.nx ? (sd.nx > 0 ? x1 : x0) : t, z = sd.nz ? (sd.nz > 0 ? z1 : z0) : t;
+          const q = sd.nx ? [P(x, y, z), P(x, y, z + 1), P(x, y + 1, z + 1), P(x, y + 1, z)] : [P(x, y, z), P(x + 1, y, z), P(x + 1, y + 1, z), P(x, y + 1, z)];
+          quad(q, shade(hex, sd.f * vary(t, y, sd.nx * 3 + sd.nz)), line);
+          if (grassTop) {
+            const g2 = sd.nx ? [P(x, y + 0.8, z), P(x, y + 0.8, z + 1), P(x, y + 1, z + 1), P(x, y + 1, z)] : [P(x, y + 0.8, z), P(x + 1, y + 0.8, z), P(x + 1, y + 1, z), P(x, y + 1, z)];
+            quad(g2, shade(GROUND.grass, sd.f * 0.95));
+          }
+        }
+      }
+    }
+    for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++)
+      quad([P(x, 0, z), P(x + 1, 0, z), P(x + 1, 0, z + 1), P(x, 0, z + 1)], shade(GROUND.grass, vary(x, z, 0)), line);
+  }
+  // Schatten
+  const g = P(W / 2, 0, D / 2), rx = s * Math.max(W, D) * 0.62;
+  ctx.fillStyle = state.world ? 'rgba(0,0,0,.16)' : css('--shadow'); ctx.beginPath(); ctx.ellipse(g[0], g[1], rx, rx * sp * 0.9, 0, 0, Math.PI * 2); ctx.fill();
+
+  const cols = pal.map(id => id && {top: shade(BLOCKS[id].hex, 1.0), side: sides.map(sd => shade(BLOCKS[id].hex, sd.f))});
+  const list = [];
+  for (const b of blocks) {
+    if (b.y > maxY) continue;
+    let mask = 0;
+    if (!filled(b.x, b.y + 1, b.z)) mask |= 16;
+    for (let i = 0; i < 4; i++) { const sd = sides[i]; if (sd.vis && !filled(b.x + sd.nx, b.y, b.z + sd.nz)) mask |= 1 << i; }
+    if (mask) { const x = b.x + 0.5 - mx, y = b.y + 0.5 - my, z = b.z + 0.5 - mz; list.push([(x * sy + z * cy) * cp - y * sp, b, mask]); }
+  }
+  list.sort((a, b) => b[0] - a[0]);
+  const edges = s >= 5, edge = css('--edge'), accent = css('--accent');
+  ctx.lineJoin = 'round';
+  const poly = (pts, fill, stroke, lw) => {
+    ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < 4; i++) ctx.lineTo(pts[i][0], pts[i][1]); ctx.closePath();
+    ctx.fillStyle = fill; ctx.fill(); ctx.strokeStyle = stroke || fill; ctx.lineWidth = lw || 0.6; ctx.stroke();
+  };
+  for (const [, b, mask] of list) {
+    const {x, y, z} = b, c = cols[b.p];
+    for (let i = 0; i < 4; i++) if (mask & (1 << i)) {
+      const sd = sides[i]; let q;
+      if (sd.nx === 1) q = [P(x + 1, y, z), P(x + 1, y, z + 1), P(x + 1, y + 1, z + 1), P(x + 1, y + 1, z)];
+      else if (sd.nx === -1) q = [P(x, y, z), P(x, y, z + 1), P(x, y + 1, z + 1), P(x, y + 1, z)];
+      else if (sd.nz === 1) q = [P(x, y, z + 1), P(x + 1, y, z + 1), P(x + 1, y + 1, z + 1), P(x, y + 1, z + 1)];
+      else q = [P(x, y, z), P(x + 1, y, z), P(x + 1, y + 1, z), P(x, y + 1, z)];
+      poly(q, c.side[i], edges ? edge : null, edges ? 1 : 0.6);
+    }
+    if (mask & 16) {
+      const q = [P(x, y + 1, z), P(x + 1, y + 1, z), P(x + 1, y + 1, z + 1), P(x, y + 1, z + 1)];
+      const cur = state.cut && y === maxY;
+      poly(q, c.top, cur ? accent : edges ? edge : null, cur ? 1.4 : edges ? 1 : 0.6);
+    }
+  }
+}
+
+/* ---------------- Ebenenplan ---------------- */
+const LAB = 26;
+let planCell = 20;
+function drawPlan() {
+  if (!R) return;
+  const {W, D, H, grid, pal} = R, box = $('#planBox'), avail = box.clientWidth - 12;
+  planCell = Math.max(9, Math.min(28, Math.floor((avail - LAB - 4) / W)));
+  const c = planCell, w = LAB + W * c + 2, h = LAB + D * c + 2;
+  const ctx = fitCanvas($('#cvPlan'), w, h);
+  ctx.clearRect(0, 0, w, h);
+  const gridC = css('--grid'), strong = css('--grid-strong'), muted = css('--muted'), accent = css('--accent');
+  // Grundraster
+  ctx.fillStyle = gridC; ctx.fillRect(LAB, LAB, W * c, D * c);
+  ctx.fillStyle = css('--canvas');
+  for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) ctx.fillRect(LAB + x * c + 1, LAB + z * c + 1, c - 1, c - 1);
+  const L = layer;
+  for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) {
+    const px = LAB + x * c + 1, pz = LAB + z * c + 1, v = grid[(L * D + z) * W + x];
+    if (v) {
+      const hex = BLOCKS[pal[v]].hex;
+      ctx.fillStyle = shade(hex, 1); ctx.fillRect(px, pz, c - 1, c - 1);
+      if (c >= 12) {
+        ctx.fillStyle = 'rgba(255,255,255,.22)'; ctx.fillRect(px, pz, c - 1, 2); ctx.fillRect(px, pz, 2, c - 1);
+        ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.fillRect(px, pz + c - 3, c - 1, 2); ctx.fillRect(px + c - 3, pz, 2, c - 1);
+      }
+    } else if (L > 0) {
+      const u = grid[((L - 1) * D + z) * W + x];
+      if (u) { ctx.globalAlpha = 0.2; ctx.fillStyle = shade(BLOCKS[pal[u]].hex, 1); ctx.fillRect(px, pz, c - 1, c - 1); ctx.globalAlpha = 1; }
+    }
+  }
+  // 5er-Linien zum Abzählen
+  ctx.strokeStyle = strong; ctx.lineWidth = 1.5; ctx.beginPath();
+  for (let x = 0; x <= W; x += 5) { ctx.moveTo(LAB + x * c + 0.5, LAB); ctx.lineTo(LAB + x * c + 0.5, LAB + D * c); }
+  for (let z = 0; z <= D; z += 5) { ctx.moveTo(LAB, LAB + z * c + 0.5); ctx.lineTo(LAB + W * c, LAB + z * c + 0.5); }
+  ctx.stroke();
+  ctx.strokeRect(LAB + 0.5, LAB + 0.5, W * c, D * c);
+  // Beschriftung
+  ctx.fillStyle = muted; ctx.font = `500 ${c >= 14 ? 10 : 9}px ${css('--f-mono')}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const every = c >= 16 ? 1 : c >= 11 ? 2 : 5;
+  for (let x = 0; x < W; x++) if ((x + 1) % every === 0 || x === 0) ctx.fillText(x + 1, LAB + x * c + c / 2, LAB / 2);
+  ctx.textAlign = 'right';
+  for (let z = 0; z < D; z++) if ((z + 1) % every === 0 || z === 0) ctx.fillText(z + 1, LAB - 5, LAB + z * c + c / 2);
+  if (hover && hover.x < W && hover.z < D) { ctx.strokeStyle = accent; ctx.lineWidth = 2; ctx.strokeRect(LAB + hover.x * c + 1, LAB + hover.z * c + 1, c - 1, c - 1); }
+}
+
+function cellAt(ev) {
+  const r = $('#cvPlan').getBoundingClientRect(), x = Math.floor((ev.clientX - r.left - LAB) / planCell), z = Math.floor((ev.clientY - r.top - LAB) / planCell);
+  return (R && x >= 0 && z >= 0 && x < R.W && z < R.D) ? {x, z} : null;
+}
+function showCell() {
+  const el = $('#cellInfo');
+  if (!hover) { el.textContent = 'Tippe auf ein Feld, um den Block zu sehen. Blasse Felder zeigen die Ebene darunter.'; return; }
+  const v = R.grid[(layer * R.D + hover.z) * R.W + hover.x];
+  el.innerHTML = `Spalte <b>${hover.x + 1}</b> · Reihe <b>${hover.z + 1}</b> · ` + (v ? `<b>${BLOCKS[R.pal[v]].de}</b> <span class="mono">minecraft:${R.pal[v]}</span>` : 'leer');
+}
+
+/* ---------------- Listen ---------------- */
+const stacks = n => { const s = Math.floor(n / 64), r = n % 64; return s ? (r ? `${s} × 64 + ${r}` : `${s} × 64`) : `${r}`; };
+const roleOrder = id => -(R.counts[id] || 0);
+
+function renderLayerInfo() {
+  const {W, D, H, grid, pal} = R, cnt = {};
+  for (let i = 0; i < W * D; i++) { const v = grid[layer * W * D + i]; if (v) cnt[pal[v]] = (cnt[pal[v]] || 0) + 1; }
+  const n = Object.values(cnt).reduce((a, b) => a + b, 0);
+  $('#layerLbl').textContent = `Ebene ${layer + 1} von ${H}`;
+  const isPed = layer < R.pedH;
+  $('#layerSub').textContent = `${n} Blöcke · ${isPed ? 'Sockel' : ANIMALS[state.animal].de} · Höhe ~${layer}`;
+  $('#layerChips').innerHTML = Object.entries(cnt).sort((a, b) => b[1] - a[1])
+    .map(([id, c]) => `<li><i class="sw" style="background:${BLOCKS[id].hex}"></i>${BLOCKS[id].de} <b>${c}</b></li>`).join('');
+  $('#layer').max = H - 1; $('#layer').value = layer;
+}
+
+function renderMaterials() {
+  const ids = Object.keys(R.counts).sort((a, b) => roleOrder(a) - roleOrder(b));
+  $('#matTable').innerHTML = `<thead><tr><th>Block</th><th>ID</th><th class="num">Anzahl</th><th class="num">Stapel</th></tr></thead><tbody>` +
+    ids.map(id => `<tr><td><span class="blk"><i class="sw" style="background:${BLOCKS[id].hex}"></i>${BLOCKS[id].de}</span></td><td class="id">${id}</td><td class="num">${R.counts[id]}</td><td class="num">${stacks(R.counts[id])}</td></tr>`).join('') +
+    `</tbody><tfoot><tr><td colspan="2">Gesamt</td><td class="num">${R.total}</td><td class="num">${Math.ceil(R.total / 64)} Stapel</td></tr></tfoot>`;
+}
+
+function buildCommands() {
+  const {W, H, D, grid, pal} = R, used = new Uint8Array(W * D), out = [], pre = state.slash ? '/' : '';
+  const t = v => v ? '~' + v : '~';
+  for (let y = 0; y < H; y++) {
+    used.fill(0);
+    for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) {
+      const v = grid[(y * D + z) * W + x]; if (!v || used[z * W + x]) continue;
+      let x1 = x; while (x1 + 1 < W && grid[(y * D + z) * W + x1 + 1] === v && !used[z * W + x1 + 1]) x1++;
+      let z1 = z;
+      grow: while (z1 + 1 < D) { for (let xx = x; xx <= x1; xx++) if (grid[(y * D + z1 + 1) * W + xx] !== v || used[(z1 + 1) * W + xx]) break grow; z1++; }
+      for (let zz = z; zz <= z1; zz++) for (let xx = x; xx <= x1; xx++) used[zz * W + xx] = 1;
+      const id = 'minecraft:' + pal[v];
+      out.push(x === x1 && z === z1 ? `${pre}setblock ${t(x + 1)} ${t(y)} ${t(z + 1)} ${id}` : `${pre}fill ${t(x + 1)} ${t(y)} ${t(z + 1)} ${t(x1 + 1)} ${t(y)} ${t(z1 + 1)} ${id}`);
+    }
+  }
+  return out;
+}
+
+function renderStats() {
+  const items = [['Breite (O–W)', R.W], ['Tiefe (N–S)', R.D], ['Höhe', R.H], ['Blöcke', R.total.toLocaleString('de-DE')], ['Stapel', '≈ ' + Math.ceil(R.total / 64)]];
+  $('#stats').innerHTML = items.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('');
+}
+
+function renderSwaps() {
+  const box = $('#swapList'), sig = R.roles.map(r => r.join(':')).join('|');
+  if (box.dataset.sig !== sig) {
+    box.dataset.sig = sig;
+    box.innerHTML = R.roles.map(([label, id], n) =>
+      `<div class="swap" data-row="${label}" data-def="${id}"><div class="swap-h"><i class="sw"></i><span>${label}</span></div>` +
+      `<select id="swap-${n}" data-orig="${label}" aria-label="Block für ${label}"><option value="">Standard: ${BLOCKS[id].de}</option>${CATALOG_HTML}</select></div>`
+    ).join('');
+  }
+  let n = 0;
+  for (const row of box.querySelectorAll('.swap')) {
+    const label = row.dataset.row, to = state.swaps[label] && BLOCKS[state.swaps[label]] ? state.swaps[label] : '';
+    row.querySelector('select').value = to;
+    row.querySelector('.sw').style.background = BLOCKS[to || row.dataset.def].hex;
+    row.classList.toggle('changed', !!to); if (to) n++;
+  }
+  $('#swapCount').textContent = n ? `${n} geändert` : '';
+  $('#swapReset').hidden = !n;
+}
+
+const dirName = {N: 'Norden', E: 'Osten', S: 'Süden', W: 'Westen'};
+function renderAll(full) {
+  if (full) {
+    R = compute(state);
+    if (layer > R.H - 1 || full === 'reset') layer = Math.min(R.H - 1, R.pedH);
+    $('#scaleOut').textContent = `${R.statueH} Blöcke hoch`;
+    $('#headOut').textContent = state.head < 0.95 ? 'Klein' : state.head > 1.15 ? 'Groß' : state.head > 1.02 ? 'Etwas größer' : 'Normal';
+    $('#pedHOut').textContent = state.pedH === 1 ? '1 Block' : `${state.pedH} Blöcke`;
+    const bl = n => n === 1 ? '1 Block' : `${n} Blöcke`;
+    $('#pedMarginOut').textContent = state.pedMargin === 0 ? 'kein Rand' : bl(state.pedMargin);
+    $('#pedWOut').textContent = bl(state.pedW); $('#pedDOut').textContent = bl(state.pedD);
+    const custom = state.pedSize === 'custom';
+    $('#rowMargin').hidden = custom; $('#rowW').hidden = !custom; $('#rowD').hidden = !custom;
+    $('#pedHint').textContent = !R.ped ? '' : R.ped.adjusted
+      ? `Auf ${R.ped.w} × ${R.ped.d} vergrößert, damit die ganze Figur draufpasst.`
+      : `Grundfläche: ${R.ped.w} × ${R.ped.d} Blöcke (Ost–West × Nord–Süd).`;
+    $('#pedOpts').disabled = !state.pedestal;
+    $('#reroll').hidden = !ANIMALS[state.animal].coats[state.coat].patches;
+    $('#famHint').textContent = state.family === 'terracotta' ? 'Augen, Nase und Innenohren sind aus Beton, damit sie kräftig wirken.' : state.family === 'wool' ? 'Wolle ist leicht zu bekommen, brennt aber.' : 'Beton hat die kräftigsten Farben.';
+    $('#compass').textContent = `N ↑ · ${ANIMALS[state.animal].de} schaut nach ${dirName[state.facing]}`;
+    renderStats(); renderMaterials(); renderSwaps();
+    const cmds = buildCommands();
+    $('#cmds').value = cmds.join('\n');
+    $('#cmdToast').textContent = `${cmds.length} Befehle`;
+  }
+  renderLayerInfo(); showCell(); draw3D(); drawPlan();
+}
+
+/* ---------------- Ereignisse ---------------- */
+let raf = 0;
+const schedule = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => renderAll(true)); };
+form.addEventListener('input', e => {
+  const t = e.target;
+  if (t.id === 'cut' || t.id === 'world' || t.id === 'slash') return; // eigene Handler unten
+  if (t.dataset && t.dataset.orig) { if (t.value) state.swaps[t.dataset.orig] = t.value; else delete state.swaps[t.dataset.orig]; }
+  else if (t.name === 'animal') switchAnimal(t.value); else readForm();
+  if (state.facing !== lastFacing) { view.yaw += facingYaw[state.facing] - facingYaw[lastFacing]; lastFacing = state.facing; }
+  saveState(); schedule();
+});
+$('#reroll').addEventListener('click', () => { state.seed = (state.seed * 7 + 13) % 9973; saveState(); renderAll(true); });
+$('#reset').addEventListener('click', () => {
+  const a = state.animal;
+  state = Object.assign({}, DEFAULTS, ANIMALS[a].defaults, {animal: a, per: {}, swaps: {}}); lastFacing = state.facing; view.yaw = -0.62; view.pitch = 0.5; view.zoom = 1;
+  buildAnimalUI(); writeForm(); saveState(); renderAll('reset');
+});
+$('#cut').addEventListener('change', e => { state.cut = e.target.checked; saveState(); draw3D(); });
+$('#world').addEventListener('change', e => { state.world = e.target.checked; saveState(); draw3D(); });
+$('#swapReset').addEventListener('click', () => { state.swaps = {}; saveState(); renderAll(true); });
+$('#slash').addEventListener('change', e => { state.slash = e.target.checked; saveState(); renderAll(true); });
+
+const setLayer = n => { if (!R) return; layer = Math.max(0, Math.min(R.H - 1, n)); renderLayerInfo(); showCell(); drawPlan(); if (state.cut) draw3D(); };
+$('#layer').addEventListener('input', e => setLayer(+e.target.value));
+$('#up').addEventListener('click', () => setLayer(layer + 1));
+$('#down').addEventListener('click', () => setLayer(layer - 1));
+$('#cvPlan').addEventListener('keydown', e => {
+  if (e.key === 'ArrowUp' || e.key === 'PageUp') { e.preventDefault(); setLayer(layer + 1); }
+  if (e.key === 'ArrowDown' || e.key === 'PageDown') { e.preventDefault(); setLayer(layer - 1); }
+});
+$('#cvPlan').addEventListener('pointermove', e => { const c = cellAt(e); if (JSON.stringify(c) !== JSON.stringify(hover)) { hover = c; showCell(); drawPlan(); } });
+$('#cvPlan').addEventListener('pointerdown', e => { hover = cellAt(e); showCell(); drawPlan(); });
+$('#cvPlan').addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { hover = null; showCell(); drawPlan(); } });
+
+// 3D drehen
+const stage = $('#stage');
+let drag = null;
+stage.addEventListener('pointerdown', e => { drag = {x: e.clientX, y: e.clientY}; stage.setPointerCapture(e.pointerId); });
+stage.addEventListener('pointermove', e => {
+  if (!drag) return;
+  view.yaw -= (e.clientX - drag.x) * 0.01; view.pitch = Math.max(0.12, Math.min(1.3, view.pitch + (e.clientY - drag.y) * 0.006));
+  drag = {x: e.clientX, y: e.clientY}; requestAnimationFrame(draw3D);
+});
+const endDrag = () => { drag = null; };
+stage.addEventListener('pointerup', endDrag); stage.addEventListener('pointercancel', endDrag);
+$('#cv3d').addEventListener('keydown', e => {
+  const k = {ArrowLeft: [0.15, 0], ArrowRight: [-0.15, 0], ArrowUp: [0, -0.08], ArrowDown: [0, 0.08]}[e.key];
+  if (k) { e.preventDefault(); view.yaw += k[0]; view.pitch = Math.max(0.12, Math.min(1.3, view.pitch + k[1])); draw3D(); }
+});
+$('#rotL').addEventListener('click', () => { view.yaw += Math.PI / 2; draw3D(); });
+$('#rotR').addEventListener('click', () => { view.yaw -= Math.PI / 2; draw3D(); });
+$('#zoomIn').addEventListener('click', () => { view.zoom = Math.min(3, view.zoom * 1.2); draw3D(); });
+$('#zoomOut').addEventListener('click', () => { view.zoom = Math.max(0.5, view.zoom / 1.2); draw3D(); });
+
+// Kopieren
+async function copy(text, toast, ok, ta) {
+  try { await navigator.clipboard.writeText(text); toast.textContent = ok; }
+  catch (e) { if (ta) { ta.focus(); ta.select(); toast.textContent = 'Markiert. Mit Strg+C kopieren.'; } else toast.textContent = 'Kopieren ging nicht. Bitte die Tabelle markieren.'; }
+}
+$('#copyMat').addEventListener('click', () => {
+  const ids = Object.keys(R.counts).sort((a, b) => roleOrder(a) - roleOrder(b));
+  const txt = `${ANIMALS[state.animal].h1}statue ${R.W}×${R.D}×${R.H}\n` + ids.map(id => `${R.counts[id]}× ${BLOCKS[id].de} (${stacks(R.counts[id])}) – minecraft:${id}`).join('\n') + `\nGesamt: ${R.total}`;
+  copy(txt, $('#matToast'), 'Materialliste kopiert.');
+});
+$('#copyCmd').addEventListener('click', () => copy($('#cmds').value, $('#cmdToast'), `${$('#cmds').value.split('\n').length} Befehle kopiert.`, $('#cmds')));
+
+// Neu zeichnen bei Größe oder Farbschema
+const ro = new ResizeObserver(() => { draw3D(); drawPlan(); });
+ro.observe(stage); ro.observe($('#planBox'));
+const redraw = () => { draw3D(); drawPlan(); };
+try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', redraw); } catch (e) {}
+new MutationObserver(redraw).observe(document.documentElement, {attributes: true, attributeFilter: ['data-theme']});
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(drawPlan);
+
+view.yaw += facingYaw[state.facing];
+buildAnimalUI();
+writeForm();
+renderAll('reset');
+})();
+</script>
+</body>
+</html>

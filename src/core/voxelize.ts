@@ -1,0 +1,215 @@
+/* Aus einem Modell und den Einstellungen wird ein Blockraster: Figur, Sockel, Drehung */
+
+import { isBlock, type ColorName } from './blocks';
+import { ANIMALS } from './animals';
+import { frac, noise3 } from './noise';
+import type { BuildResult, BuildSettings, Coat, Model, Spot, Zone } from './types';
+
+interface Voxel { zone: Zone; t?: number; x: number; y: number; z: number; i: number; j: number; k: number; inner?: boolean }
+
+const ZONE_LABEL: Record<Zone, string> = {
+  body: 'Fell', haunch: 'Fell', head: 'Fell', neck: 'Fell', face: 'Gesicht', leg: 'Beine', tail: 'Schwanz', chest: 'Brust', muzzle: 'Schnauze',
+  paw: 'Pfoten', ear: 'Ohren', eye: 'Augen', pupil: 'Pupillen', nose: 'Nase', horn: 'Hörner', hoof: 'Hufe', udder: 'Euter', tailTip: 'Schwanzspitze',
+};
+
+function coatColor(c: Coat, v: Voxel, M: Model, per: number, seed: number): ColorName {
+  let z = v.zone;
+  if (z === 'face' && !c.map.face) z = 'head';
+  const mapped = c.map[z];
+  if (mapped) return mapped;
+  if (c.patches) {
+    if ((c.patchSkip ?? []).includes(z)) return c.fur;
+    const s = c.patchScale || 2.2, n = noise3(v.x / s, v.y / s, v.z / s, seed);
+    for (const [col, lo, hi] of c.patches) if (n >= lo && n < hi) return col;
+    return c.fur;
+  }
+  if (c.stripe) {
+    if (z === 'tail') return (v.t! > 0.86 || frac(v.t! * M.tailLen / per) < 0.42) ? c.stripe : c.fur;
+    if (z === 'head') return (v.y > M.headCy + 0.55 * M.hs && Math.abs(v.x) < 1.7 * M.hs && frac((Math.abs(v.x) + per * 0.22) / (per * 0.9)) < 0.4) ? c.stripe : c.fur;
+    if (z === 'body' || z === 'haunch' || z === 'leg') return frac((v.y + 0.45 * Math.abs(v.x) + 0.2 * v.z) / per) < 0.36 ? c.stripe : c.fur;
+  }
+  return c.fur;
+}
+
+const ROT = {
+  N: (x: number, z: number) => [x, z],
+  S: (x: number, z: number) => [-x, -z],
+  E: (x: number, z: number) => [-z, x],
+  W: (x: number, z: number) => [z, -x],
+} as const;
+
+export function buildStatue(st: BuildSettings): BuildResult {
+  const A = ANIMALS[st.animal];
+  const step = 1 / st.scale, M = A.make(st, step), coat = A.coats[st.coat];
+  const iMax = Math.ceil(6.8 / step), jMax = Math.ceil(M.yMax / step), k0 = Math.floor(-11 / step), k1 = Math.ceil(12.5 / step);
+  const key = (i: number, j: number, k: number) => i + ',' + j + ',' + k;
+
+  // Abtasten: Blockmitte x = i·step, y/z = (n + 0.5)·step
+  const V = new Map<string, Voxel>();
+  for (let j = 0; j < jMax; j++) {
+    const y = (j + 0.5) * step;
+    for (let k = k0; k <= k1; k++) {
+      const z = (k + 0.5) * step;
+      for (let i = -iMax; i <= iMax; i++) {
+        const x = i * step, r = M.test(x, y, z);
+        if (r) V.set(key(i, j, k), { ...r, x, y, z, i, j, k });
+      }
+    }
+  }
+
+  // Eingeschlossene Lücken jeder Ebene füllen, damit vor allem die Grundfläche lückenlos ist
+  for (let j = 0; j < jMax; j++) {
+    const outside = new Set<string>(), stack: [number, number][] = [];
+    for (let i = -iMax - 1; i <= iMax + 1; i++) for (const k of [k0 - 1, k1 + 1]) stack.push([i, k]);
+    for (let k = k0 - 1; k <= k1 + 1; k++) for (const i of [-iMax - 1, iMax + 1]) stack.push([i, k]);
+    while (stack.length) {
+      const [i, k] = stack.pop()!, q = i + ',' + k;
+      if (i < -iMax - 1 || i > iMax + 1 || k < k0 - 1 || k > k1 + 1 || outside.has(q) || V.has(key(i, j, k))) continue;
+      outside.add(q);
+      stack.push([i + 1, k], [i - 1, k], [i, k + 1], [i, k - 1]);
+    }
+    for (let k = k0; k <= k1; k++) for (let i = -iMax; i <= iMax; i++) {
+      if (V.has(key(i, j, k)) || outside.has(i + ',' + k)) continue;
+      let src: Voxel | undefined; // Farbe vom Block darüber, sonst vom Nachbarn
+      for (let jj = j + 1; jj < jMax && !src; jj++) src = V.get(key(i, jj, k));
+      src = src || V.get(key(i + 1, j, k)) || V.get(key(i - 1, j, k)) || V.get(key(i, j, k + 1)) || V.get(key(i, j, k - 1));
+      if (!src) continue;
+      V.set(key(i, j, k), { zone: src.zone, t: src.t, x: i * step, y: (j + 0.5) * step, z: (k + 0.5) * step, i, j, k });
+    }
+  }
+
+  // vorderster Block einer Spalte (von Norden gesehen) bekommt Augen / Nase
+  const paintFront = (i: number, j: number, zones: Zone[], mark: Zone) => {
+    for (let k = k0; k <= k1; k++) {
+      const v = V.get(key(i, j, k));
+      if (v) { if (zones.includes(v.zone)) v.zone = mark; return; }
+    }
+  };
+  const ellCells = (cx: number, cy: number, rx: number, ry: number) => {
+    const out: [number, number][] = [];
+    const i0 = Math.floor((cx - rx) / step) - 1, i1 = Math.ceil((cx + rx) / step) + 1, j0 = Math.floor((cy - ry) / step) - 1, j1 = Math.ceil((cy + ry) / step) + 1;
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+      const a = (i * step - cx) / rx, b = ((j + 0.5) * step - cy) / ry;
+      if (a * a + b * b <= 1) out.push([i, j]);
+    }
+    return out;
+  };
+  const spots = (e: Spot) => {
+    const ci = Math.sign(e.x) * Math.round(Math.abs(e.x) / step);
+    let cells = ellCells(e.x, e.y, e.rx, e.ry);
+    if (!cells.length) cells = [[ci, Math.max(0, Math.round(e.y / step - 0.5))]];
+    return { cells, ci, wide: new Set(cells.map(c => c[0])).size >= 3 };
+  };
+  for (const e of M.eyes) {
+    const s = spots(e);
+    for (const [i, j] of s.cells) paintFront(i, j, M.eyeZones, s.wide && i === s.ci ? 'pupil' : 'eye');
+  }
+  for (const n of M.noses) for (const [i, j] of spots(n).cells) paintFront(i, j, M.noseZones, 'nose');
+  if (coat.earInner) for (const v of V.values()) if (v.zone === 'ear' && !V.has(key(v.i, v.j, v.k - 1))) {
+    const l = V.get(key(v.i - 1, v.j, v.k)), r = V.get(key(v.i + 1, v.j, v.k));
+    if (l && r && l.zone === 'ear' && r.zone === 'ear') v.inner = true;
+  }
+
+  // Blöcke zuordnen
+  const fam = st.family, dFam = fam === 'terracotta' ? 'concrete' : fam, per = Math.max(1.6, step * 2.4);
+  let cells: [number, number, number, string][] = [];
+  let minI = 1e9, maxI = -1e9, minK = 1e9, maxK = -1e9, maxJ = 0;
+  const roles: Record<string, { n: number; ids: Record<string, number> }> = {}; // Körperteil → Standard-Blöcke, für „Blöcke selbst wählen“
+  const zoneLabel = { ...ZONE_LABEL, ...A.zoneLabels };
+  for (const v of V.values()) {
+    let id: string, label = v.inner ? 'Innenohren' : zoneLabel[v.zone] || 'Fell';
+    if (v.zone === 'eye') id = st.eyes + '_' + dFam;
+    else if (v.zone === 'pupil') id = 'black_' + dFam;
+    else if (v.zone === 'nose') id = coat.nose + '_' + dFam;
+    else if (v.inner) id = coat.earInner + '_' + dFam;
+    else {
+      const col = coatColor(coat, v, M, per, st.seed);
+      if (col !== coat.fur && !coat.map[v.zone] && !(v.zone === 'face' && coat.map.face)) label = coat.stripe ? 'Streifen' : 'Flecken';
+      id = col + '_' + fam;
+    }
+    const r = roles[label] || (roles[label] = { n: 0, ids: {} });
+    r.n++;
+    r.ids[id] = (r.ids[id] || 0) + 1;
+    const swap = st.swaps[label];
+    if (isBlock(swap)) id = swap;
+    cells.push([v.i, v.j, v.k, id]);
+    if (v.i < minI) minI = v.i;
+    if (v.i > maxI) maxI = v.i;
+    if (v.k < minK) minK = v.k;
+    if (v.k > maxK) maxK = v.k;
+    if (v.j > maxJ) maxJ = v.j;
+  }
+
+  const statueH = maxJ + 1, pedH = st.pedestal ? st.pedH : 0;
+  let ped: BuildResult['ped'] = null;
+  if (st.pedestal) {
+    // Grundfläche: eckig oder rund, automatisch mit Rand oder in eigenen Maßen. Sie wächst, bis die ganze Figur darauf passt.
+    const proj = [...new Set(cells.map(c => c[0] + ',' + c[2]))].map(s => s.split(',').map(Number));
+    const fw = maxI - minI + 1, fd = maxK - minK + 1, swap = st.facing === 'E' || st.facing === 'W', round = st.pedShape === 'round';
+    const place = (w: number, d: number) => ({ i0: minI - Math.floor((w - fw) / 2), k0: minK - Math.floor((d - fd) / 2) });
+    const inside = (i: number, k: number, w: number, d: number, p: { i0: number; k0: number }) => {
+      if (i < p.i0 || i > p.i0 + w - 1 || k < p.k0 || k > p.k0 + d - 1) return false;
+      if (!round) return true;
+      const a = (i - (p.i0 + (w - 1) / 2)) / (w / 2), b = (k - (p.k0 + (d - 1) / 2)) / (d / 2);
+      return a * a + b * b <= 1.02;
+    };
+    const misses = (w: number, d: number) => {
+      const p = place(w, d);
+      let mi = 0, mk = 0;
+      for (const [i, k] of proj) if (!inside(i, k, w, d, p)) {
+        const a = Math.abs(i - (p.i0 + (w - 1) / 2)) / w, b = Math.abs(k - (p.k0 + (d - 1) / 2)) / d;
+        if (a >= b) mi++; else mk++;
+      }
+      return [mi, mk];
+    };
+    const custom = st.pedSize === 'custom';
+    const reqW = swap ? st.pedD : st.pedW, reqD = swap ? st.pedW : st.pedD;
+    let w = custom ? reqW : fw, d = custom ? reqD : fd;
+    w = Math.max(w, fw); d = Math.max(d, fd);
+    for (let g = 0; g < 200; g++) {
+      const [mi, mk] = misses(w, d);
+      if (!mi && !mk) break;
+      if (mi) w++;
+      if (mk) d++;
+    }
+    if (!custom) { w += 2 * st.pedMargin; d += 2 * st.pedMargin; }
+    const p = place(w, d);
+    for (let j = -pedH; j < 0; j++) for (let i = p.i0; i < p.i0 + w; i++) for (let k = p.k0; k < p.k0 + d; k++)
+      if (inside(i, k, w, d, p)) cells.push([i, j, k, st.pedMat]);
+    ped = { w: swap ? d : w, d: swap ? w : d, adjusted: custom && (w !== reqW || d !== reqD) };
+  }
+
+  if (st.hollow) {
+    const S = new Set(cells.map(c => key(c[0], c[1], c[2])));
+    cells = cells.filter(([i, j, k]) => !(S.has(key(i + 1, j, k)) && S.has(key(i - 1, j, k)) && S.has(key(i, j + 1, k))
+      && S.has(key(i, j - 1, k)) && S.has(key(i, j, k + 1)) && S.has(key(i, j, k - 1))));
+  }
+
+  // Drehen: Modell schaut nach Norden (-z); Minecraft: +x = Osten, +z = Süden
+  const rot = ROT[st.facing];
+  let mx = 1e9, my = 1e9, mz = 1e9, Mx = -1e9, My = -1e9, Mz = -1e9;
+  const out = cells.map(([i, j, k, id]) => {
+    const [x, z] = rot(i, k);
+    if (x < mx) mx = x;
+    if (x > Mx) Mx = x;
+    if (j < my) my = j;
+    if (j > My) My = j;
+    if (z < mz) mz = z;
+    if (z > Mz) Mz = z;
+    return [x, j, z, id] as const;
+  });
+  const W = Mx - mx + 1, H = My - my + 1, D = Mz - mz + 1;
+  const pal: (string | null)[] = [null], palIdx: Record<string, number> = {}, grid = new Uint16Array(W * H * D);
+  const blocks: BuildResult['blocks'] = [], counts: Record<string, number> = {};
+  for (const [x0, y0, z0, id] of out) {
+    if (!(id in palIdx)) { palIdx[id] = pal.length; pal.push(id); }
+    const x = x0 - mx, y = y0 - my, z = z0 - mz, p = palIdx[id];
+    grid[(y * D + z) * W + x] = p;
+    blocks.push({ x, y, z, p });
+    counts[id] = (counts[id] || 0) + 1;
+  }
+  // je Körperteil: Name und sein häufigster Standard-Block
+  const roleList = Object.entries(roles).sort((a, b) => b[1].n - a[1].n)
+    .map(([label, r]) => [label, Object.entries(r.ids).sort((a, b) => b[1] - a[1])[0][0]] as [string, string]);
+  return { W, H, D, grid, pal, blocks, counts, total: blocks.length, statueH, pedH, ped, roles: roleList };
+}

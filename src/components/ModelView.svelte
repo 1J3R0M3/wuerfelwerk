@@ -1,0 +1,78 @@
+<script lang="ts">
+  import { untrack } from 'svelte';
+  import type { BuildResult } from '../core/types';
+  import { fitCanvas, readTheme } from '../render/canvas';
+  import { DEFAULT_VIEW, FACING_YAW, clampPitch, drawIso } from '../render/iso';
+  import { settings, theme } from '../lib/state.svelte';
+
+  /** resetToken: ändert sich bei „Alles zurücksetzen“, dann springt die Ansicht zurück */
+  let { R, layer, resetToken }: { R: BuildResult; layer: number; resetToken: number } = $props();
+
+  let canvas: HTMLCanvasElement;
+  let w = $state(0), h = $state(0);
+  const view = $state({ ...DEFAULT_VIEW, yaw: DEFAULT_VIEW.yaw + FACING_YAW[settings.facing] });
+  let lastFacing = settings.facing;
+  let lastReset = untrack(() => resetToken);
+
+  // Blickrichtung ändern dreht die Kamera mit, damit die Figur in der Vorschau gleich bleibt
+  $effect.pre(() => {
+    const f = settings.facing, token = resetToken;
+    untrack(() => {
+      if (token !== lastReset) {
+        lastReset = token;
+        Object.assign(view, DEFAULT_VIEW, { yaw: DEFAULT_VIEW.yaw + FACING_YAW[f] });
+      } else if (f !== lastFacing) view.yaw += FACING_YAW[f] - FACING_YAW[lastFacing];
+      lastFacing = f;
+    });
+  });
+
+  $effect(() => {
+    void theme.tick;
+    if (!w || !h || !canvas) return;
+    const ctx = fitCanvas(canvas, w, h);
+    drawIso(ctx, w, h, R, { view, world: settings.world, cutLayer: settings.cut ? layer : null }, readTheme());
+  });
+
+  let drag: { x: number; y: number } | null = null;
+  function down(e: PointerEvent) {
+    drag = { x: e.clientX, y: e.clientY };
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+  }
+  function move(e: PointerEvent) {
+    if (!drag) return;
+    view.yaw -= (e.clientX - drag.x) * 0.01;
+    view.pitch = clampPitch(view.pitch + (e.clientY - drag.y) * 0.006);
+    drag = { x: e.clientX, y: e.clientY };
+  }
+  const endDrag = () => { drag = null; };
+  function key(e: KeyboardEvent) {
+    const k = ({ ArrowLeft: [0.15, 0], ArrowRight: [-0.15, 0], ArrowUp: [0, -0.08], ArrowDown: [0, 0.08] } as Record<string, [number, number]>)[e.key];
+    if (!k) return;
+    e.preventDefault();
+    view.yaw += k[0];
+    view.pitch = clampPitch(view.pitch + k[1]);
+  }
+</script>
+
+<article class="card">
+  <div class="card-h">
+    <h2>Modell</h2>
+    <div class="tools">
+      <button type="button" class="btn icon" title="90° nach links drehen" aria-label="90 Grad nach links drehen" onclick={() => (view.yaw += Math.PI / 2)}>⟲</button>
+      <button type="button" class="btn icon" title="90° nach rechts drehen" aria-label="90 Grad nach rechts drehen" onclick={() => (view.yaw -= Math.PI / 2)}>⟳</button>
+      <button type="button" class="btn icon" title="Verkleinern" aria-label="Verkleinern" onclick={() => (view.zoom = Math.max(0.5, view.zoom / 1.2))}>−</button>
+      <button type="button" class="btn icon" title="Vergrößern" aria-label="Vergrößern" onclick={() => (view.zoom = Math.min(3, view.zoom * 1.2))}>+</button>
+    </div>
+  </div>
+  <div class="stage" bind:clientWidth={w} bind:clientHeight={h}
+    onpointerdown={down} onpointermove={move} onpointerup={endDrag} onpointercancel={endDrag} role="presentation">
+    <canvas bind:this={canvas} tabindex="0" aria-label="3D-Ansicht der Statue. Ziehen oder Pfeiltasten zum Drehen." onkeydown={key}></canvas>
+  </div>
+  <div class="card-f">
+    <div class="checks">
+      <label class="check"><input type="checkbox" bind:checked={settings.world}> Auf Flachland-Welt zeigen</label>
+      <label class="check"><input type="checkbox" bind:checked={settings.cut}> Nur bis zur aktuellen Ebene zeigen</label>
+    </div>
+    <span class="muted">Ziehen zum Drehen</span>
+  </div>
+</article>
