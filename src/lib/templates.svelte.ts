@@ -7,6 +7,7 @@ import { BUILTIN } from '../core/animals';
 import { importStructure } from '../core/import';
 import { loadTemplate } from '../core/template';
 import type { AnimalDef, StructureDef, Subject } from '../core/types';
+import { download } from './download';
 
 const STORE = 'tierstatue-vorlagen';
 const STORE_IMPORTS = 'tierstatue-importe';
@@ -146,12 +147,5 @@ export async function readFile(file: File): Promise<AddResult> {
 
 /** Vorlage als Datei herunterladen, z. B. als Ausgangspunkt für ein eigenes Tier */
 export function downloadTemplate(def: AnimalDef) {
-  const blob = new Blob([JSON.stringify(def.source, null, 2) + '\n'], { type: 'application/json' });
-  const url = URL.createObjectURL(blob), a = document.createElement('a');
-  a.href = url;
-  a.download = `${def.id}.tierstatue.json`;
-  document.body.append(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  download(JSON.stringify(def.source, null, 2) + '\n', `${def.id}.tierstatue.json`, 'application/json');
 }

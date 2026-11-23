@@ -48,5 +48,6 @@ export function parseSchem(root: Compound, fallbackName: string): Imported {
   const warnings: string[] = [];
   const entities = version >= 3 ? blocks?.BlockEntities : (s.BlockEntities ?? s.TileEntities);
   if (Array.isArray(entities) && entities.length) warnings.push('Inhalte von Kisten, Schildern usw. werden nicht übernommen.');
-  return g.finish('schem', typeof meta.Name === 'string' ? meta.Name : fallbackName, typeof meta.Author === 'string' ? meta.Author : undefined, warnings);
+  const out = g.finish('schem', typeof meta.Name === 'string' ? meta.Name : fallbackName, typeof meta.Author === 'string' ? meta.Author : undefined, warnings);
+  return { ...out, dataVersion: num(s.DataVersion) };
 }

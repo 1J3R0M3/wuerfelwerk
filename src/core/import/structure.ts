@@ -32,5 +32,5 @@ export function parseStructure(root: Compound, fallbackName: string): Imported {
   }
   if (withNbt) warnings.push('Inhalte von Kisten, Schildern usw. werden nicht übernommen.');
   if (Array.isArray(root.entities) && root.entities.length) warnings.push('Tiere und andere Objekte (Entities) werden nicht übernommen.');
-  return g.finish('nbt', fallbackName, undefined, warnings);
+  return { ...g.finish('nbt', fallbackName, undefined, warnings), dataVersion: num(root.DataVersion) };
 }

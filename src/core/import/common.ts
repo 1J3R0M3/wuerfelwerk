@@ -22,6 +22,8 @@ export interface Imported {
   data: Uint16Array;
   blockCount: number;
   warnings: string[];
+  /** Minecraft-Datenversion aus der Datei, falls angegeben */
+  dataVersion?: number;
 }
 
 export const LIMITS = { side: 1024, volume: 16_000_000, blocks: 400_000 } as const;

@@ -27,6 +27,7 @@ src/
     template/      Vorlagenformat, Formel-Parser, Prüfung, Übersetzung
     import/        .schem, .litematic, .nbt und .vox einlesen
     nbt.ts         NBT lesen und schreiben
+    export.ts      .schem, .litematic und .nbt schreiben
     blockinfo.ts   Name und Farbe für beliebige Blöcke
     blockstate.ts  Blockzustände (facing, axis, …) mitdrehen
     blocks.ts      Blockkatalog mit Namen und Farben
@@ -48,6 +49,21 @@ legacy/          alte Einzeldatei, dient als Referenz für den Vergleichstest
 
 Fertige Bauwerke aus WorldEdit (`.schem`), Litematica (`.litematic`), Strukturblöcken (`.nbt`) und MagicaVoxel (`.vox`)
 lassen sich laden, drehen und mit eigenen Blöcken versehen. Details: [docs/IMPORT.md](docs/IMPORT.md).
+
+## Export
+
+Der fertige Bauplan (mit Sockel, Drehung und eigenen Blöcken) lässt sich als Datei speichern:
+
+| Datei | für | einfügen |
+| --- | --- | --- |
+| `.schem` | WorldEdit, FAWE, Axiom | `config/worldedit/schematics/`, dann `//schem load <name>` und `//paste` |
+| `.litematic` | Litematica | `.minecraft/schematics/`, im Spiel mit `M` laden und platzieren |
+| `.nbt` | Strukturblock (Vanilla) | `saves/<Welt>/generated/minecraft/structures/`, dann `/place template minecraft:<name>` |
+| `.mcfunction` | Datapacks | `<Datapack>/data/<name>/function/`, dann `/function <name>:<datei>` |
+
+Beim Einfügen mit WorldEdit liegt die Nordwest-Ecke wie bei den Befehlen bei `~1 ~ ~1`.
+Die Dateien tragen die Datenversion von Minecraft 1.20.1, importierte Bauwerke behalten ihre eigene.
+Neuere Minecraft-Versionen rechnen Blocknamen bei Bedarf selbst um.
 
 ## Eigene Tiere
 

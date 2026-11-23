@@ -57,5 +57,6 @@ export function parseLitematic(root: Compound, fallbackName: string): Imported {
   const meta = isCompound(root.Metadata) ? root.Metadata : {};
   const warnings: string[] = [];
   if (regions.length > 1) warnings.push(`${regions.length} Regionen wurden zu einem Bauwerk zusammengesetzt.`);
-  return g.finish('litematic', typeof meta.Name === 'string' ? meta.Name : fallbackName, typeof meta.Author === 'string' ? meta.Author : undefined, warnings);
+  const out = g.finish('litematic', typeof meta.Name === 'string' ? meta.Name : fallbackName, typeof meta.Author === 'string' ? meta.Author : undefined, warnings);
+  return { ...out, dataVersion: num(root.MinecraftDataVersion) };
 }

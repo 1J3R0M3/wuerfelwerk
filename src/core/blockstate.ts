@@ -48,3 +48,17 @@ export function rotateState(id: string, q: number): string {
   cache.set(key, res);
   return res;
 }
+
+/** „oak_stairs[facing=north]“ → { name: 'minecraft:oak_stairs', props: { facing: 'north' } } */
+export function parseState(id: string): { name: string; props: Record<string, string> } {
+  const open = id.indexOf('[');
+  const base = open < 0 ? id : id.slice(0, open);
+  const name = base.includes(':') ? base : `minecraft:${base}`;
+  const props: Record<string, string> = {};
+  if (open >= 0 && id.endsWith(']'))
+    for (const p of id.slice(open + 1, -1).split(',')) {
+      const [k, v] = p.split('=');
+      if (k && v !== undefined) props[k.trim()] = v.trim();
+    }
+  return { name, props };
+}

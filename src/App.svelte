@@ -11,6 +11,7 @@
   import LayerPlan from './components/LayerPlan.svelte';
   import MaterialList from './components/MaterialList.svelte';
   import Commands from './components/Commands.svelte';
+  import ExportCard from './components/ExportCard.svelte';
 
   const DIR = { N: 'Norden', E: 'Osten', S: 'Süden', W: 'Westen' } as const;
   const TURN = { N: 'in Originalausrichtung', E: 'um 90° nach rechts gedreht', S: 'um 180° gedreht', W: 'um 90° nach links gedreht' } as const;
@@ -93,7 +94,8 @@
 
       <section class="lower">
         <MaterialList {R} {title} />
-        <Commands {R} />
+        <Commands {R} {title} />
+        <ExportCard {R} {def} {title} />
       </section>
     </main>
   </div>
