@@ -1,0 +1,48 @@
+<script lang="ts">
+  /* Bereich „Figur“: was gebaut wird, Haltung, Größe, Ausrichtung */
+  import { RANGES } from '../../core/settings';
+  import type { BuildResult, Option, Subject } from '../../core/types';
+  import { chooseAnimal, settings } from '../../lib/state.svelte';
+  import { library } from '../../lib/templates.svelte';
+  import { FACING_OPTIONS, TURN_OPTIONS, headText } from '../../lib/summary';
+  import Segmented from '../Segmented.svelte';
+  import RangeField from '../RangeField.svelte';
+
+  let { R, def }: { R: BuildResult; def: Subject } = $props();
+
+  const animals = $derived(Object.values(library.all).filter(d => d.kind === 'animal').map(d => [d.id, d.name] as Option));
+</script>
+
+<div class="grp">
+  <div class="lbl">Tier</div>
+  <Segmented name="animal" label="Tier" options={animals} value={settings.animal} onchange={chooseAnimal} />
+  {#if def.kind === 'structure'}
+    <p class="hint">Gerade gewählt: Bauwerk <b>{def.name}</b>. Andere Bauwerke findest du im Reiter „Dateien“.</p>
+  {/if}
+</div>
+
+{#if def.kind === 'animal'}
+  <!-- Einstellmöglichkeiten der Vorlage, z. B. Haltung, Schwanz, Hörner -->
+  {#each def.options as o (def.id + o.key)}
+    <div class="grp">
+      <div class="lbl">{o.label}</div>
+      <Segmented name="opt-{o.key}" label={o.label} options={o.choices} value={settings.opts[o.key]}
+        onchange={v => (settings.opts[o.key] = v)} />
+      {#if o.hint}<p class="hint">{o.hint}</p>{/if}
+    </div>
+  {/each}
+
+  <RangeField id="scale" label="Größe" out="{R.statueH} Blöcke hoch" range={RANGES.scale} bind:value={settings.scale} />
+  <RangeField id="head" label="Kopfgröße" out={headText(settings.head)} range={RANGES.head} bind:value={settings.head} />
+
+  <div class="grp">
+    <div class="lbl">Blickrichtung</div>
+    <Segmented name="facing" label="Blickrichtung" options={FACING_OPTIONS} bind:value={settings.facing} />
+  </div>
+{:else}
+  <div class="grp">
+    <div class="lbl">Drehung</div>
+    <Segmented name="facing" label="Drehung" options={TURN_OPTIONS} bind:value={settings.facing} />
+    <p class="hint">Treppen, Türen, Zäune und Schienen drehen sich mit.</p>
+  </div>
+{/if}

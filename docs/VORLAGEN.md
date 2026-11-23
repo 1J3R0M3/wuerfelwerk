@@ -3,8 +3,8 @@
 Jedes Tier im Tool ist eine JSON-Datei. Katze und Kuh liegen in `src/templates/`,
 ein vollständiges Beispiel zum Ausprobieren in `beispiele/schwein.tierstatue.json`.
 
-Eine Vorlage lädst du im Tool unter **Vorlagen → Vorlage laden …** oder ziehst die Datei einfach auf die Seite.
-Sie bleibt im Browser gespeichert. Mit **„… herunterladen“** bekommst du die Vorlage des aktuellen Tiers als
+Eine Vorlage lädst du im Tool im Reiter **Dateien → Datei laden …** oder ziehst die Datei einfach auf die Seite.
+Sie bleibt im Browser gespeichert. Mit dem Knopf **„„Katze“ als Vorlage“** (bzw. dem Namen des gewählten Tiers) bekommst du die Vorlage des aktuellen Tiers als
 Ausgangspunkt für ein eigenes.
 
 Am schnellsten geht es so: Schwein-Vorlage herunterladen, `id` und `name` ändern, Formen anpassen, wieder laden.

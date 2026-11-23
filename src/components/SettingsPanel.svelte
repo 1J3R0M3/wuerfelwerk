@@ -1,98 +1,81 @@
 <script lang="ts">
-  import { RANGES, nextSeed } from '../core/settings';
-  import type { Family } from '../core/blocks';
-  import type { BuildResult, Facing, Option, Subject } from '../core/types';
-  import { chooseAnimal, settings } from '../lib/state.svelte';
+  /*
+   * Einstellungen in Reitern: Figur, Aussehen, Bauen und Dateien (Vorlagen & Import).
+   * Unter den Reitern steht die aktuelle Auswahl des Bereichs in einer Zeile.
+   */
+  import type { BuildResult, Subject } from '../core/types';
+  import { fileStatus, settings } from '../lib/state.svelte';
+  import { buildSummary, figureSummary, lookSummary } from '../lib/summary';
   import { library } from '../lib/templates.svelte';
-  import Segmented from './Segmented.svelte';
-  import RangeField from './RangeField.svelte';
-  import CoatPicker from './CoatPicker.svelte';
-  import EyePicker from './EyePicker.svelte';
-  import SwapPanel from './SwapPanel.svelte';
-  import PedestalFields from './PedestalFields.svelte';
+  import FigureFields from './settings/FigureFields.svelte';
+  import LookFields from './settings/LookFields.svelte';
+  import BuildFields from './settings/BuildFields.svelte';
   import TemplatePanel from './TemplatePanel.svelte';
 
   let { R, def, onreset }: { R: BuildResult; def: Subject; onreset: () => void } = $props();
 
-  const animals = $derived(Object.values(library.all).filter(d => d.kind === 'animal').map(d => [d.id, d.name] as Option));
-  const FAMILY_OPTIONS: [Family, string][] = [['concrete', 'Beton'], ['wool', 'Wolle'], ['terracotta', 'Keramik']];
-  const FACING_OPTIONS: [Facing, string][] = [['N', 'Nord'], ['E', 'Ost'], ['S', 'Süd'], ['W', 'West']];
-  const TURN_OPTIONS: [Facing, string][] = [['N', 'Original'], ['E', '90° ⟳'], ['S', '180°'], ['W', '90° ⟲']];
-  const FAMILY_HINT: Record<Family, string> = {
-    concrete: 'Beton hat die kräftigsten Farben.',
-    wool: 'Wolle ist leicht zu bekommen, brennt aber.',
-    terracotta: 'Augen, Nase und Innenohren sind aus Beton, damit sie kräftig wirken.',
-  };
-  const headText = (h: number) => h < 0.95 ? 'Klein' : h > 1.15 ? 'Groß' : h > 1.02 ? 'Etwas größer' : 'Normal';
+  type Id = 'figure' | 'look' | 'build' | 'files';
+  const TABS: { id: Id; title: string }[] = [
+    { id: 'figure', title: 'Figur' }, { id: 'look', title: 'Aussehen' }, { id: 'build', title: 'Bauen' }, { id: 'files', title: 'Dateien' },
+  ];
+  const files = $derived(library.custom.length + library.structures.length);
+  const summary = $derived.by(() => {
+    switch (tab) {
+      case 'figure': return figureSummary(def, settings, R);
+      case 'look': return lookSummary(def, settings, R);
+      case 'build': return buildSummary(settings, R);
+      default: return '';
+    }
+  });
+
+  /* Der gewählte Reiter bleibt nach dem Neuladen erhalten (nur Bequemlichkeit, darf fehlen) */
+  const KEY = 'tierstatue-reiter';
+  function load(): Id {
+    try {
+      const v = localStorage.getItem(KEY);
+      return TABS.some(t => t.id === v) ? v as Id : 'figure';
+    } catch {
+      return 'figure';
+    }
+  }
+  let tab = $state<Id>(load());
+  $effect(() => {
+    const v = tab;
+    try { localStorage.setItem(KEY, v); } catch { /* privater Modus */ }
+  });
+
+  // Fehler beim Laden einer Datei: den Reiter mit der Meldung zeigen
+  $effect(() => { if (fileStatus.errors.length) tab = 'files'; });
+
+  /* Pfeiltasten, Pos1 und Ende wechseln den Reiter */
+  function key(e: KeyboardEvent, i: number) {
+    const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : e.key === 'Home' ? -i : e.key === 'End' ? TABS.length - 1 - i : 0;
+    if (!d) return;
+    e.preventDefault();
+    const n = (i + d + TABS.length) % TABS.length;
+    tab = TABS[n].id;
+    document.getElementById(`tab-${TABS[n].id}`)?.focus();
+  }
 </script>
 
 <aside class="panel" aria-label="Einstellungen">
   <form autocomplete="off" onsubmit={e => e.preventDefault()}>
-    <div class="grp">
-      <div class="lbl">Tier</div>
-      <Segmented name="animal" label="Tier" options={animals} value={settings.animal} onchange={chooseAnimal} />
+    <div class="tabs" role="tablist" aria-label="Bereiche der Einstellungen">
+      {#each TABS as t, i (t.id)}
+        <button type="button" role="tab" id="tab-{t.id}" aria-controls="tp-{t.id}" aria-selected={tab === t.id}
+          tabindex={tab === t.id ? 0 : -1} onclick={() => (tab = t.id)} onkeydown={e => key(e, i)}>
+          {t.title}{#if t.id === 'files' && files}<span class="count">{files}</span>{/if}
+        </button>
+      {/each}
     </div>
+    {#if summary}<p class="tab-sum">{summary}</p>{/if}
 
-    <TemplatePanel {def} />
-
-    {#if def.kind === 'animal'}
-    <!-- Einstellmöglichkeiten der Vorlage, z. B. Haltung, Schwanz, Hörner -->
-    {#each def.options as o (def.id + o.key)}
-      <div class="grp">
-        <div class="lbl">{o.label}</div>
-        <Segmented name="opt-{o.key}" label={o.label} options={o.choices} value={settings.opts[o.key]}
-          onchange={v => (settings.opts[o.key] = v)} />
-        {#if o.hint}<p class="hint">{o.hint}</p>{/if}
-      </div>
-    {/each}
-
-    <RangeField id="scale" label="Größe" out="{R.statueH} Blöcke hoch" range={RANGES.scale} bind:value={settings.scale} />
-
-    <div class="grp">
-      <div class="lbl">Fell</div>
-      <CoatPicker coats={def.coats} bind:value={settings.coat} />
-      {#if def.coats[settings.coat]?.patches}
-        <button type="button" class="btn small" onclick={() => (settings.seed = nextSeed(settings.seed))}>Flecken neu verteilen</button>
-      {/if}
+    <div class="tab-body" role="tabpanel" id="tp-{tab}" aria-labelledby="tab-{tab}">
+      {#if tab === 'figure'}<FigureFields {R} {def} />
+      {:else if tab === 'look'}<LookFields {R} {def} />
+      {:else if tab === 'build'}<BuildFields {R} />
+      {:else}<TemplatePanel {def} />{/if}
     </div>
-
-    <div class="grp">
-      <div class="lbl">Blockart</div>
-      <Segmented name="family" label="Blockart" options={FAMILY_OPTIONS} bind:value={settings.family} />
-      <p class="hint">{FAMILY_HINT[settings.family]}</p>
-    </div>
-    {/if}
-
-    <SwapPanel roles={R.roles} hint={def.kind === 'animal'
-      ? 'Für jeden Teil der Figur kannst du einen anderen Block nehmen. „Standard“ nutzt die Farbe aus Fell und Blockart.'
-      : 'Jede Blockart des Bauwerks lässt sich durch einen anderen Block ersetzen.'} />
-
-    {#if def.kind === 'animal'}
-    <div class="grp">
-      <div class="lbl">Augenfarbe</div>
-      <EyePicker bind:value={settings.eyes} />
-    </div>
-
-    <RangeField id="head" label="Kopfgröße" out={headText(settings.head)} range={RANGES.head} bind:value={settings.head} />
-
-    <div class="grp">
-      <div class="lbl">Blickrichtung</div>
-      <Segmented name="facing" label="Blickrichtung" options={FACING_OPTIONS} bind:value={settings.facing} />
-    </div>
-    {:else}
-    <div class="grp">
-      <div class="lbl">Drehung</div>
-      <Segmented name="facing" label="Drehung" options={TURN_OPTIONS} bind:value={settings.facing} />
-      <p class="hint">Treppen, Türen, Zäune und Schienen drehen sich mit.</p>
-    </div>
-    {/if}
-
-    <div class="grp">
-      <label class="check"><input type="checkbox" bind:checked={settings.hollow}> Innen hohl bauen</label>
-      <p class="hint">Nur die sichtbare Hülle wird gebaut. Spart im Überlebensmodus viele Blöcke.</p>
-    </div>
-
-    <PedestalFields ped={R.ped} />
 
     <button type="button" class="btn" onclick={onreset}>Alles zurücksetzen</button>
   </form>

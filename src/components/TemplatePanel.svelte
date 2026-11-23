@@ -4,6 +4,7 @@
   import { downloadTemplate, library } from '../lib/templates.svelte';
   import { addFile, chooseAnimal, fileStatus, removeEntry, settings } from '../lib/state.svelte';
 
+  /* Reiter „Dateien“: eigene Tiere (JSON) und Bauwerke laden, wählen, entfernen */
   let { def }: { def: Subject } = $props();
   let input: HTMLInputElement;
 
@@ -12,11 +13,9 @@
     input.value = '';
     if (f) await addFile(f);
   }
-  const count = $derived(library.custom.length + library.structures.length);
 </script>
 
-<details class="grp swaps" open={!!fileStatus.errors.length || def.kind === 'structure'}>
-  <summary><span class="lbl">Vorlagen &amp; Import</span><span class="count">{count ? `${count} geladen` : ''}</span></summary>
+<div class="grp">
   <p class="hint">
     Lade weitere Tiere als Vorlage (<code>.json</code>) oder fertige Bauwerke aus WorldEdit (<code>.schem</code>),
     Litematica (<code>.litematic</code>), Strukturblöcken (<code>.nbt</code>) oder MagicaVoxel (<code>.vox</code>).
@@ -78,4 +77,4 @@
       {#if def.license}Lizenz: {def.license}.{/if}
     </p>
   {/if}
-</details>
+</div>

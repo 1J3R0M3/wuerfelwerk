@@ -17,7 +17,7 @@
 
 <div class="grp">
   <label class="check"><input type="checkbox" bind:checked={settings.pedestal}> Grundfläche (Sockel)</label>
-  <fieldset class="sub" disabled={!settings.pedestal}>
+  <fieldset class="sub" hidden={!settings.pedestal}>
     <div class="grp">
       <div class="lbl">Form</div>
       <Segmented name="pedShape" label="Form der Grundfläche" options={[['rect', 'Eckig'], ['round', 'Rund']]} bind:value={settings.pedShape} />

@@ -115,7 +115,7 @@ Neuere Minecraft-Versionen rechnen Blocknamen bei Bedarf selbst um.
 
 ## Eigene Tiere
 
-Jedes Tier ist eine JSON-Vorlage. Im Tool lädt man sie unter „Vorlagen“ oder zieht die Datei auf die Seite.
+Jedes Tier ist eine JSON-Vorlage. Im Tool lädt man sie im Reiter „Dateien“ oder zieht die Datei auf die Seite.
 Das Format ist in [docs/VORLAGEN.md](docs/VORLAGEN.md) beschrieben, ein Beispiel liegt in
 [beispiele/schwein.tierstatue.json](beispiele/schwein.tierstatue.json).
 Ein Tier fest mitliefern: JSON nach `src/templates/` legen und in `src/core/animals.ts` eintragen.
