@@ -316,16 +316,14 @@ function finish(fig: Figure, st: BuildSettings): BuildResult {
   });
   const W = Mx - mx + 1, H = My - my + 1, D = Mz - mz + 1;
   const pal: (string | null)[] = [null], palIdx: Record<string, number> = {}, grid = new Uint16Array(W * H * D);
-  const blocks: BuildResult['blocks'] = [], counts: Record<string, number> = {};
+  const counts: Record<string, number> = {};
   for (const [x0, y0, z0, id] of out) {
     if (!(id in palIdx)) { palIdx[id] = pal.length; pal.push(id); }
-    const x = x0 - mx, y = y0 - my, z = z0 - mz, p = palIdx[id];
-    grid[(y * D + z) * W + x] = p;
-    blocks.push({ x, y, z, p });
+    grid[((y0 - my) * D + z0 - mz) * W + x0 - mx] = palIdx[id];
     counts[id] = (counts[id] || 0) + 1;
   }
   // je Körperteil: Name und sein häufigster Standard-Block
   const roleList = Object.entries(roles).sort((a, b) => b[1].n - a[1].n)
     .map(([label, r]) => [label, Object.entries(r.ids).sort((a, b) => b[1] - a[1])[0][0]] as [string, string]);
-  return { W, H, D, grid, pal, blocks, counts, total: blocks.length, statueH, pedH, ped, roles: roleList };
+  return { W, H, D, grid, pal, counts, total: out.length, statueH, pedH, ped, roles: roleList };
 }

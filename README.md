@@ -3,6 +3,10 @@
 Browser-Tool, das Tierstatuen (Katze, Kuh) als Minecraft-Bauplan erzeugt: 3D-Vorschau auf Flachland, Ebenenplan,
 Materialliste und `fill`/`setblock`-Befehle. Gebaut mit Vite, Svelte 5 und TypeScript.
 
+Die Berechnung läuft in einem Web Worker, die Seite bleibt also auch bei großen Statuen bedienbar. Die 3D-Vorschau
+zeichnet mit Three.js (WebGL) und zeigt auch importierte Bauwerke mit Hunderttausenden Blöcken flüssig. Three.js
+wird erst nach dem Start nachgeladen. Ohne WebGL zeichnet die Seite wie früher auf einer Canvas.
+
 ## Befehle
 
 ```
@@ -36,9 +40,10 @@ src/
     commands.ts    Raster → Minecraft-Befehle
     materials.ts   Materialliste
     settings.ts    Standardwerte, Prüfen gespeicherter Werte
-  render/        Zeichnen auf Canvas (3D-Ansicht, Ebenenplan)
+  worker/        Web Worker für die Rasterberechnung (handler.ts ist der testbare Kern)
+  render/        Zeichnen: 3D mit Three.js (scene3d.ts, Netze in mesh.ts), Canvas-Ersatz (iso.ts), Ebenenplan
   components/    Svelte-Oberfläche
-  lib/           gemeinsamer Zustand, Vorlagen-Bibliothek, Zwischenablage
+  lib/           gemeinsamer Zustand, Worker-Anbindung, Vorlagen-Bibliothek, Zwischenablage
 tests/           Vitest
 beispiele/       Beispielvorlage (Schwein)
 docs/            Anleitung für eigene Vorlagen

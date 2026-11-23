@@ -120,8 +120,6 @@ export interface Settings {
 /** Nur die Einstellungen, die das Bauwerk selbst verändern */
 export type BuildSettings = Omit<Settings, 'slash' | 'cut' | 'world' | 'per'>;
 
-export interface PlacedBlock { x: number; y: number; z: number; p: number }
-
 export interface BuildResult {
   /** Breite (Ost–West), Höhe, Tiefe (Nord–Süd) */
   W: number;
@@ -130,7 +128,6 @@ export interface BuildResult {
   /** Palettenindex je Feld, Index = (y * D + z) * W + x, 0 = leer */
   grid: Uint16Array;
   pal: (string | null)[];
-  blocks: PlacedBlock[];
   counts: Record<string, number>;
   total: number;
   statueH: number;

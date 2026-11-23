@@ -32,7 +32,7 @@ export function drawIso(ctx: CanvasRenderingContext2D, w: number, h: number, R: 
   } else ctx.fillStyle = th.canvas;
   ctx.fillRect(0, 0, w, h);
 
-  const { W, H, D, grid, pal, blocks } = R;
+  const { W, H, D, grid, pal } = R;
   const maxY = cut ? o.cutLayer! : H - 1;
   const cy = Math.cos(view.yaw), sy = Math.sin(view.yaw), cp = Math.cos(view.pitch), sp = Math.sin(view.pitch);
   const mx = W / 2, my = H / 2, mz = D / 2;
@@ -40,8 +40,9 @@ export function drawIso(ctx: CanvasRenderingContext2D, w: number, h: number, R: 
   const ox = w / 2, oy = h / 2 + 6;
   const P = (x: number, y: number, z: number): Pt => {
     x -= mx; y -= my; z -= mz;
+    // ox − …: von Norden gesehen liegt Osten links, wie im Spiel (früher war das Bild gespiegelt)
     const xr = x * cy - z * sy, zr = x * sy + z * cy;
-    return [ox + xr * s, oy - (y * cp + zr * sp) * s];
+    return [ox - xr * s, oy - (y * cp + zr * sp) * s];
   };
   const filled = (x: number, y: number, z: number) => x >= 0 && x < W && z >= 0 && z < D && y >= 0 && y <= maxY && grid[(y * D + z) * W + x] !== 0;
   const sides = ([[1, 0], [-1, 0], [0, 1], [0, -1]] as const).map(([nx, nz]) => ({ nx, nz, vis: nx * sy + nz * cy < -1e-6, f: 0.74 + 0.15 * (nx * cy - nz * sy) }));
@@ -91,19 +92,20 @@ export function drawIso(ctx: CanvasRenderingContext2D, w: number, h: number, R: 
   ctx.fill();
 
   const cols = pal.map(id => id ? { top: shade(blockInfo(id).hex, 1.0), side: sides.map(sd => shade(blockInfo(id).hex, sd.f)) } : null);
-  const list: [number, BuildResult['blocks'][number], number][] = [];
-  for (const b of blocks) {
-    if (b.y > maxY) continue;
+  const list: [depth: number, x: number, y: number, z: number, p: number, mask: number][] = [];
+  for (let y = 0; y <= maxY; y++) for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) {
+    const p = grid[(y * D + z) * W + x];
+    if (!p) continue;
     let mask = 0;
-    if (!filled(b.x, b.y + 1, b.z)) mask |= 16;
-    for (let i = 0; i < 4; i++) { const sd = sides[i]; if (sd.vis && !filled(b.x + sd.nx, b.y, b.z + sd.nz)) mask |= 1 << i; }
-    if (mask) { const x = b.x + 0.5 - mx, y = b.y + 0.5 - my, z = b.z + 0.5 - mz; list.push([(x * sy + z * cy) * cp - y * sp, b, mask]); }
+    if (!filled(x, y + 1, z)) mask |= 16;
+    for (let i = 0; i < 4; i++) { const sd = sides[i]; if (sd.vis && !filled(x + sd.nx, y, z + sd.nz)) mask |= 1 << i; }
+    if (mask) { const cx = x + 0.5 - mx, cy2 = y + 0.5 - my, cz = z + 0.5 - mz; list.push([(cx * sy + cz * cy) * cp - cy2 * sp, x, y, z, p, mask]); }
   }
   list.sort((a, b) => b[0] - a[0]);
   const edges = s >= 5;
   ctx.lineJoin = 'round';
-  for (const [, b, mask] of list) {
-    const { x, y, z } = b, c = cols[b.p]!;
+  for (const [, x, y, z, p, mask] of list) {
+    const c = cols[p]!;
     for (let i = 0; i < 4; i++) if (mask & (1 << i)) {
       const sd = sides[i];
       let q: Pt[];

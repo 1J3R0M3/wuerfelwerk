@@ -1,15 +1,33 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { onDestroy, onMount, untrack } from 'svelte';
   import type { BuildResult } from '../core/types';
   import { fitCanvas, readTheme } from '../render/canvas';
   import { DEFAULT_VIEW, FACING_YAW, clampPitch, drawIso } from '../render/iso';
+  import type { Scene3D } from '../render/scene3d';
   import { settings, theme } from '../lib/state.svelte';
 
-  /** resetToken: ändert sich bei „Alles zurücksetzen“, dann springt die Ansicht zurück */
-  let { R, layer, resetToken }: { R: BuildResult; layer: number; resetToken: number } = $props();
+  /**
+   * resetToken: ändert sich bei „Alles zurücksetzen“, dann springt die Ansicht zurück.
+   * busy: der Worker rechnet gerade an einer neueren Fassung.
+   */
+  let { R, layer, resetToken, busy = false }: { R: BuildResult; layer: number; resetToken: number; busy?: boolean } = $props();
 
   let canvas: HTMLCanvasElement;
   let w = $state(0), h = $state(0);
+
+  // Three.js wird erst nach dem Start nachgeladen. Ohne WebGL bleibt es bei der Canvas-Zeichnung.
+  let scene: Scene3D | null = null;
+  let ready = $state(false);
+  onMount(async () => {
+    try {
+      const { createScene3D } = await import('../render/scene3d');
+      scene = createScene3D(canvas);
+    } catch {
+      scene = null;
+    }
+    ready = true;
+  });
+  onDestroy(() => scene?.dispose());
   const view = $state({ ...DEFAULT_VIEW, yaw: DEFAULT_VIEW.yaw + FACING_YAW[settings.facing] });
   let lastFacing = settings.facing;
   let lastReset = untrack(() => resetToken);
@@ -28,9 +46,10 @@
 
   $effect(() => {
     void theme.tick;
-    if (!w || !h || !canvas) return;
-    const ctx = fitCanvas(canvas, w, h);
-    drawIso(ctx, w, h, R, { view, world: settings.world, cutLayer: settings.cut ? layer : null }, readTheme());
+    if (!w || !h || !canvas || !ready) return;
+    const o = { view, world: settings.world, cutLayer: settings.cut ? layer : null };
+    if (scene) scene.draw(R, o, readTheme(), w, h);
+    else drawIso(fitCanvas(canvas, w, h), w, h, R, o, readTheme());
   });
 
   let drag: { x: number; y: number } | null = null;
@@ -64,9 +83,10 @@
       <button type="button" class="btn icon" title="Vergrößern" aria-label="Vergrößern" onclick={() => (view.zoom = Math.min(3, view.zoom * 1.2))}>+</button>
     </div>
   </div>
-  <div class="stage" bind:clientWidth={w} bind:clientHeight={h}
+  <div class="stage" class:sky={settings.world} bind:clientWidth={w} bind:clientHeight={h}
     onpointerdown={down} onpointermove={move} onpointerup={endDrag} onpointercancel={endDrag} role="presentation">
     <canvas bind:this={canvas} tabindex="0" aria-label="3D-Ansicht der Statue. Ziehen oder Pfeiltasten zum Drehen." onkeydown={key}></canvas>
+    {#if busy}<span class="busy" role="status">wird berechnet …</span>{/if}
   </div>
   <div class="card-f">
     <div class="checks">

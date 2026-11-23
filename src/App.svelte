@@ -1,9 +1,7 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
-  import { BUILTIN } from './core/animals';
-  import { buildInput, defaultSettings, saveSettings } from './core/settings';
-  import { buildStatue } from './core/voxelize';
-  import type { BuildResult } from './core/types';
+  import { onDestroy, untrack } from 'svelte';
+  import { buildInput, saveSettings } from './core/settings';
+  import { Builder } from './lib/builder.svelte';
   import { addFile, resetSettings, settings, subject } from './lib/state.svelte';
   import SettingsPanel from './components/SettingsPanel.svelte';
   import Stats from './components/Stats.svelte';
@@ -17,15 +15,13 @@
   const TURN = { N: 'in Originalausrichtung', E: 'um 90° nach rechts gedreht', S: 'um 180° gedreht', W: 'um 90° nach links gedreht' } as const;
 
   const def = $derived(subject());
-  // Das Bauwerk wird nur neu berechnet, wenn sich eine Einstellung ändert, die es betrifft.
+  // Nur Einstellungen, die das Bauwerk betreffen, lösen eine neue Berechnung aus. Sie läuft im Web Worker.
   // Scheitert eine fremde Vorlage bei einer Einstellung, zeigen wir die Katze und eine Meldung.
-  const built = $derived.by((): { R: BuildResult; error: string | null } => {
-    try {
-      return { R: buildStatue(def, buildInput(settings)), error: null };
-    } catch (e) {
-      return { R: buildStatue(BUILTIN.cat, buildInput(defaultSettings(BUILTIN.cat))), error: e instanceof Error ? e.message : String(e) };
-    }
-  });
+  const input = $derived(buildInput(settings));
+  const builder = new Builder(untrack(() => def), untrack(() => input));
+  $effect(() => builder.request(def, input));
+  onDestroy(() => builder.destroy());
+  const built = $derived(builder.built);
   const R = $derived(built.R);
   const compass = $derived(def.kind === 'animal' ? `N ↑ · ${def.name} schaut nach ${DIR[settings.facing]}` : `N ↑ · ${TURN[settings.facing]}`);
   const title = $derived(def.kind === 'animal' ? def.title + 'statue' : def.name);
@@ -88,7 +84,7 @@
 
     <main>
       <section class="views">
-        <ModelView {R} {layer} {resetToken} />
+        <ModelView {R} {layer} {resetToken} busy={builder.busy} />
         <LayerPlan {R} bind:layer animal={def.name} {compass} />
       </section>
 
