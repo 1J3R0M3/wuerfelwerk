@@ -19,6 +19,33 @@ npm run build      # fertige Seite nach dist/
 
 ## Auf den Webspace
 
+### Automatisch über GitHub und Plesk (empfohlen)
+
+Das Projekt liegt im privaten GitHub-Repo `1J3R0M3/tierstatue`. Bei jedem Push auf `main` prüft und baut GitHub die
+Seite (`.github/workflows/webspace.yml`) und legt das fertige `dist/` in den Zweig **`webspace`**. Der Zweig
+enthält nur, was auf den Webspace gehört. Plesk holt ihn von dort, npm auf dem Server ist nicht nötig.
+
+Einmalig in Plesk einrichten:
+
+1. **Websites & Domains** → Domain → **Git** → **Repository hinzufügen**.
+2. **Remote-Git-Hosting** wählen, **Repository-URL**: `git@github.com:1J3R0M3/tierstatue.git` (SSH, nicht https).
+3. Plesk zeigt einen **öffentlichen SSH-Schlüssel**. Diesen in GitHub unter Repo → **Settings → Deploy keys →
+   Add deploy key** eintragen (Titel z. B. „Plesk“, *ohne* Schreibzugriff). Danach in Plesk fortfahren.
+4. **Zweig**: `webspace`. **Bereitstellungspfad**: der Ordner, unter dem die Seite erscheinen soll, z. B.
+   `/httpdocs` für die ganze Domain oder `/httpdocs/minecraft` für einen Unterordner.
+   **Bereitstellungsmodus**: *Automatisch* (oder *Manuell*, dann per Klick auf „Pull“).
+5. Für *Automatisch*: Plesk zeigt eine **Webhook-URL**. In GitHub unter Repo → **Settings → Webhooks → Add webhook**
+   als *Payload URL* eintragen (*Content type* `application/json`, „Just the push event“). Der Webhook meldet
+   auch den Push des Bauschritts auf `webspace`, die Seite ist also ein bis zwei Minuten nach deinem Push aktuell.
+
+Ob ein Lauf geklappt hat, zeigt GitHub unter **Actions**. Schlägt die Typprüfung oder ein Test fehl, bleibt der
+Zweig `webspace` unverändert und die Seite zeigt weiter die letzte funktionierende Fassung.
+
+Ohne Plesk: Auf GitHub den Zweig `webspace` wählen, **Code → Download ZIP**, entpacken und den Inhalt wie unten
+beschrieben hochladen.
+
+### Von Hand
+
 1. `npm run build` ausführen.
 2. Den **Inhalt** von `dist/` hochladen, also `index.html`, `.htaccess` und den Ordner `assets/`, z. B. per FTP
    (FileZilla) oder mit dem Dateimanager des Hosters. Die Pfade sind relativ, die Seite läuft also auch in einem

@@ -1,0 +1,64 @@
+# Baut die Seite bei jedem Push auf main und legt das fertige dist/ in den Zweig „webspace“.
+# Plesk (Git-Erweiterung) holt diesen Zweig direkt in den Webspace, ganz ohne npm auf dem Server.
+# Der Zweig lässt sich auf GitHub auch als ZIP herunterladen und per FTP hochladen.
+
+name: Webspace-Fassung bauen
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# Zwei Läufe kurz hintereinander: der ältere wird abgebrochen
+concurrency:
+  group: webspace
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Pakete installieren
+        run: npm ci
+
+      - name: Typprüfung
+        run: npm run check
+
+      - name: Tests
+        run: npm test
+
+      - name: Bauen
+        run: npm run build
+
+      - name: dist/ in den Zweig webspace legen
+        run: |
+          set -euo pipefail
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # Verlauf des Zweigs fortsetzen, damit Plesk einfach weiterziehen kann
+          if git ls-remote --exit-code --heads origin webspace > /dev/null; then
+            git fetch --depth=1 origin webspace
+            git worktree add -B webspace ../webspace FETCH_HEAD
+          else
+            git worktree add --orphan -b webspace ../webspace
+          fi
+          cd ../webspace
+          git rm -rq --ignore-unmatch .
+          cp -a "$GITHUB_WORKSPACE/dist/." .
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Keine Änderung an der fertigen Seite."
+          else
+            git commit -q -m "Webspace-Fassung von ${GITHUB_SHA::7}"
+            git push origin webspace
+          fi
