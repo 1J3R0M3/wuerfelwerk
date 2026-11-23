@@ -19,8 +19,24 @@ npm run build      # fertige Seite nach dist/
 
 ## Auf den Webspace
 
-`npm run build` ausführen und den **Inhalt** von `dist/` hochladen (`index.html` und den Ordner `assets/`).
-Die Pfade sind relativ, die Seite läuft also auch in einem Unterordner. Einen Node-Server braucht der Webspace nicht.
+1. `npm run build` ausführen.
+2. Den **Inhalt** von `dist/` hochladen, also `index.html`, `.htaccess` und den Ordner `assets/`, z. B. per FTP
+   (FileZilla) oder mit dem Dateimanager des Hosters. Die Pfade sind relativ, die Seite läuft also auch in einem
+   Unterordner. Node.js, PHP oder eine Datenbank braucht der Webspace nicht.
+3. Bei einem Update vorher den alten Ordner `assets/` auf dem Server löschen. Jeder Build erzeugt neue Dateinamen,
+   alte Dateien würden sich sonst ansammeln.
+
+`.htaccess` beginnt mit einem Punkt. Manche FTP-Programme blenden solche Dateien aus, in FileZilla zeigt sie
+„Server → Anzeige versteckter Dateien erzwingen“. Die Datei setzt auf Apache-Webspaces die richtigen Dateitypen,
+komprimiert die Übertragung und lässt Browser die Dateien aus `assets/` ein Jahr lang zwischenspeichern.
+Erscheint danach „500 Internal Server Error“, erlaubt der Hoster eine der Einstellungen nicht: dann `.htaccess`
+auf dem Server löschen, die Seite läuft auch ohne sie.
+
+`dist/index.html` nicht per Doppelklick öffnen: Browser blockieren Module und Web Worker bei `file://`. Zum
+lokalen Testen der fertigen Seite `npm run build` und danach `npm run preview` verwenden.
+
+Die Seite lädt nichts von fremden Servern. Die Schriften liegen in `assets/` (Fontsource-Pakete, eingebunden über
+`src/fonts.css`). Nach einem Update der Schriftpakete erzeugt `node scripts/fonts.mjs` die Datei neu.
 
 ## Aufbau
 
