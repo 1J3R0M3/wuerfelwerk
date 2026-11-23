@@ -1,3 +1,4 @@
+import { fullId } from './blockinfo';
 import type { BuildResult } from './types';
 
 /**
@@ -20,7 +21,7 @@ export function buildCommands(R: BuildResult, slash: boolean): string[] {
         z1++;
       }
       for (let zz = z; zz <= z1; zz++) for (let xx = x; xx <= x1; xx++) used[zz * W + xx] = 1;
-      const id = 'minecraft:' + pal[v];
+      const id = fullId(pal[v]!);
       out.push(x === x1 && z === z1
         ? `${pre}setblock ${t(x + 1)} ${t(y)} ${t(z + 1)} ${id}`
         : `${pre}fill ${t(x + 1)} ${t(y)} ${t(z + 1)} ${t(x1 + 1)} ${t(y)} ${t(z1 + 1)} ${id}`);

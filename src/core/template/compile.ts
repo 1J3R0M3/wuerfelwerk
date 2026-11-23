@@ -170,7 +170,7 @@ export function compileTemplate(t: TemplateJSON, builtin = false): AnimalDef {
 
   const coats: Record<string, Coat> = Object.fromEntries(Object.entries(t.coats).map(([k, c]) => [k, { ...c, map: { ...c.map } }]));
   return {
-    id: t.id, name: t.name, title: t.title ?? t.name, author: t.author, description: t.description, license: t.license, builtin,
+    kind: 'animal', id: t.id, name: t.name, title: t.title ?? t.name, author: t.author, description: t.description, license: t.license, builtin,
     options: t.options.map(o => ({ key: o.key, label: o.label, choices: o.choices.map(c => [c[0], c[1]]), default: o.default, hint: o.hint })),
     coats,
     defaults: { opts: Object.fromEntries(t.options.map(o => [o.key, o.default])), coat: t.defaults.coat, eyes: t.defaults.eyes },

@@ -1,8 +1,10 @@
 /* Aus einem Modell und den Einstellungen wird ein Blockraster: Figur, Sockel, Drehung */
 
 import { isBlock, type ColorName } from './blocks';
+import { baseId, blockInfo } from './blockinfo';
+import { rotateState } from './blockstate';
 import { frac, noise3 } from './noise';
-import type { AnimalDef, BuildResult, BuildSettings, Coat, Model, Spot, Zone } from './types';
+import type { AnimalDef, BuildResult, BuildSettings, Coat, Model, Spot, StructureDef, Subject, Zone } from './types';
 
 interface Voxel { zone: Zone; t?: number; x: number; y: number; z: number; i: number; j: number; k: number; inner?: boolean }
 
@@ -35,6 +37,9 @@ function coatColor(c: Coat, v: Voxel, M: Model, per: number, seed: number): Colo
   }
   return c.fur;
 }
+
+/** Vierteldrehungen im Uhrzeigersinn für Blockzustände wie facing=north */
+const QUARTERS = { N: 0, E: 1, S: 2, W: 3 } as const;
 
 const ROT = {
   N: (x: number, z: number) => [x, z],
@@ -94,7 +99,59 @@ function connectFloating(V: Map<string, Voxel>, key: (i: number, j: number, k: n
   }
 }
 
-export function buildStatue(A: AnimalDef, st: BuildSettings, opts: BuildOptions = {}): BuildResult {
+type Cell = [i: number, j: number, k: number, id: string];
+type Roles = Record<string, { n: number; ids: Record<string, number> }>;
+/** Blöcke der Figur (ohne Sockel) in Modellkoordinaten und welche Körperteile welche Blöcke nutzen */
+interface Figure { cells: Cell[]; roles: Roles; minI: number; maxI: number; minK: number; maxK: number; maxJ: number }
+
+function bounds(cells: Cell[]) {
+  let minI = 1e9, maxI = -1e9, minK = 1e9, maxK = -1e9, maxJ = 0;
+  for (const [i, j, k] of cells) {
+    if (i < minI) minI = i;
+    if (i > maxI) maxI = i;
+    if (k < minK) minK = k;
+    if (k > maxK) maxK = k;
+    if (j > maxJ) maxJ = j;
+  }
+  return { minI, maxI, minK, maxK, maxJ };
+}
+
+/** Baut ein Tier aus einer Vorlage oder ein importiertes Bauwerk, mit Sockel, Hohlbau und Drehung */
+export function buildStatue(A: Subject, st: BuildSettings, opts: BuildOptions = {}): BuildResult {
+  return finish(A.kind === 'structure' ? structureFigure(A, st) : animalFigure(A, st, opts), st);
+}
+
+/** Importiertes Bauwerk: feste Blöcke, „Blöcke selbst wählen“ je Blockart */
+function structureFigure(S: StructureDef, st: BuildSettings): Figure {
+  const { W, H, D, data, palette } = S, cells: Cell[] = [], roles: Roles = {};
+  // Name je Paletteneintrag; gleiche Namen für verschiedene Blöcke bekommen die ID dazu
+  const byName = new Map<string, Set<string>>();
+  for (const id of palette.slice(1)) {
+    const b = baseId(id), n = blockInfo(b).de;
+    if (!byName.has(n)) byName.set(n, new Set());
+    byName.get(n)!.add(b);
+  }
+  const labels = palette.map(id => {
+    if (!id) return '';
+    const b = baseId(id), n = blockInfo(b).de;
+    return byName.get(n)!.size > 1 ? `${n} (${b})` : n;
+  });
+  const ids = palette.map((id, p) => {
+    const swap = st.swaps[labels[p]];
+    return isBlock(swap) ? swap : id;
+  });
+  for (let y = 0; y < H; y++) for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) {
+    const p = data[(y * D + z) * W + x];
+    if (!p) continue;
+    const label = labels[p], r = roles[label] || (roles[label] = { n: 0, ids: {} }), b = baseId(palette[p]);
+    r.n++;
+    r.ids[b] = (r.ids[b] || 0) + 1;
+    cells.push([x, y, z, ids[p]]);
+  }
+  return { cells, roles, ...bounds(cells) };
+}
+
+function animalFigure(A: AnimalDef, st: BuildSettings, opts: BuildOptions): Figure {
   const step = 1 / st.scale, M = A.make(st, step), coat = A.coats[st.coat];
   const b = M.bounds;
   const iMax = Math.ceil(b.x / step) + 1, jMax = Math.ceil(b.yMax / step) + 1, k0 = Math.floor(b.zMin / step) - 1, k1 = Math.ceil(b.zMax / step) + 1;
@@ -171,9 +228,8 @@ export function buildStatue(A: AnimalDef, st: BuildSettings, opts: BuildOptions 
 
   // Blöcke zuordnen
   const fam = st.family, dFam = fam === 'terracotta' ? 'concrete' : fam, per = Math.max(1.6, step * 2.4);
-  let cells: [number, number, number, string][] = [];
-  let minI = 1e9, maxI = -1e9, minK = 1e9, maxK = -1e9, maxJ = 0;
-  const roles: Record<string, { n: number; ids: Record<string, number> }> = {}; // Körperteil → Standard-Blöcke, für „Blöcke selbst wählen“
+  const cells: Cell[] = [];
+  const roles: Roles = {}; // Körperteil → Standard-Blöcke, für „Blöcke selbst wählen“
   const zoneLabel = { ...ZONE_LABEL, ...A.zoneLabels };
   for (const v of V.values()) {
     let id: string, label = v.inner ? 'Innenohren' : zoneLabel[v.zone] || 'Fell';
@@ -192,13 +248,14 @@ export function buildStatue(A: AnimalDef, st: BuildSettings, opts: BuildOptions 
     const swap = st.swaps[label];
     if (isBlock(swap)) id = swap;
     cells.push([v.i, v.j, v.k, id]);
-    if (v.i < minI) minI = v.i;
-    if (v.i > maxI) maxI = v.i;
-    if (v.k < minK) minK = v.k;
-    if (v.k > maxK) maxK = v.k;
-    if (v.j > maxJ) maxJ = v.j;
   }
+  return { cells, roles, ...bounds(cells) };
+}
 
+function finish(fig: Figure, st: BuildSettings): BuildResult {
+  const { roles, minI, maxI, minK, maxK, maxJ } = fig;
+  let cells = fig.cells;
+  const key = (i: number, j: number, k: number) => i + ',' + j + ',' + k;
   const statueH = maxJ + 1, pedH = st.pedestal ? st.pedH : 0;
   let ped: BuildResult['ped'] = null;
   if (st.pedestal) {
@@ -245,7 +302,7 @@ export function buildStatue(A: AnimalDef, st: BuildSettings, opts: BuildOptions 
   }
 
   // Drehen: Modell schaut nach Norden (-z); Minecraft: +x = Osten, +z = Süden
-  const rot = ROT[st.facing];
+  const rot = ROT[st.facing], quarter = QUARTERS[st.facing];
   let mx = 1e9, my = 1e9, mz = 1e9, Mx = -1e9, My = -1e9, Mz = -1e9;
   const out = cells.map(([i, j, k, id]) => {
     const [x, z] = rot(i, k);
@@ -255,7 +312,7 @@ export function buildStatue(A: AnimalDef, st: BuildSettings, opts: BuildOptions 
     if (j > My) My = j;
     if (z < mz) mz = z;
     if (z > Mz) Mz = z;
-    return [x, j, z, id] as const;
+    return [x, j, z, rotateState(id, quarter)] as const;
   });
   const W = Mx - mx + 1, H = My - my + 1, D = Mz - mz + 1;
   const pal: (string | null)[] = [null], palIdx: Record<string, number> = {}, grid = new Uint16Array(W * H * D);

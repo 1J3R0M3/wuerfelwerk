@@ -1,10 +1,11 @@
 <script lang="ts">
-  import { BLOCKS, isBlock } from '../core/blocks';
+  import { isBlock } from '../core/blocks';
+  import { blockInfo } from '../core/blockinfo';
   import { settings } from '../lib/state.svelte';
   import BlockOptions from './BlockOptions.svelte';
 
   /** Körperteile der aktuellen Figur: [Name, Standard-Block] */
-  let { roles }: { roles: [string, string][] } = $props();
+  let { roles, hint }: { roles: [string, string][]; hint: string } = $props();
 
   const chosen = (label: string) => isBlock(settings.swaps[label]) ? settings.swaps[label] : '';
   const changed = $derived(roles.filter(([label]) => chosen(label)).length);
@@ -17,14 +18,14 @@
 
 <details class="grp swaps">
   <summary><span class="lbl">Blöcke selbst wählen</span><span class="count">{changed ? `${changed} geändert` : ''}</span></summary>
-  <p class="hint">Für jeden Teil der Figur kannst du einen anderen Block nehmen. „Standard“ nutzt die Farbe aus Fell und Blockart.</p>
+  <p class="hint">{hint}</p>
   <div class="swap-list">
     {#each roles as [label, def], n (label)}
       {@const to = chosen(label)}
       <div class="swap" class:changed={!!to}>
-        <div class="swap-h"><i class="sw" style:background={BLOCKS[to || def].hex}></i><span>{label}</span></div>
+        <div class="swap-h"><i class="sw" style:background={blockInfo(to || def).hex}></i><span>{label}</span></div>
         <select id="swap-{n}" aria-label="Block für {label}" value={to} onchange={e => set(label, e.currentTarget.value)}>
-          <option value="">Standard: {BLOCKS[def].de}</option>
+          <option value="">Standard: {blockInfo(def).de}</option>
           <BlockOptions />
         </select>
       </div>

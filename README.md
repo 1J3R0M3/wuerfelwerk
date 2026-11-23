@@ -25,6 +25,10 @@ src/
   templates/     mitgelieferte Tiere als JSON-Vorlagen (Katze, Kuh)
   core/          reine Logik ohne Oberfläche, gut testbar
     template/      Vorlagenformat, Formel-Parser, Prüfung, Übersetzung
+    import/        .schem, .litematic, .nbt und .vox einlesen
+    nbt.ts         NBT lesen und schreiben
+    blockinfo.ts   Name und Farbe für beliebige Blöcke
+    blockstate.ts  Blockzustände (facing, axis, …) mitdrehen
     blocks.ts      Blockkatalog mit Namen und Farben
     shapes.ts      Grundformen (Ellipsoid, Röhre, …)
     voxelize.ts    Modell → Blockraster mit Sockel und Drehung
@@ -39,6 +43,11 @@ beispiele/       Beispielvorlage (Schwein)
 docs/            Anleitung für eigene Vorlagen
 legacy/          alte Einzeldatei, dient als Referenz für den Vergleichstest
 ```
+
+## Bauwerke importieren
+
+Fertige Bauwerke aus WorldEdit (`.schem`), Litematica (`.litematic`), Strukturblöcken (`.nbt`) und MagicaVoxel (`.vox`)
+lassen sich laden, drehen und mit eigenen Blöcken versehen. Details: [docs/IMPORT.md](docs/IMPORT.md).
 
 ## Eigene Tiere
 

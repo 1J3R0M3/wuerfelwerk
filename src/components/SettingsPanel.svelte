@@ -1,7 +1,7 @@
 <script lang="ts">
   import { RANGES, nextSeed } from '../core/settings';
   import type { Family } from '../core/blocks';
-  import type { AnimalDef, BuildResult, Facing, Option } from '../core/types';
+  import type { BuildResult, Facing, Option, Subject } from '../core/types';
   import { chooseAnimal, settings } from '../lib/state.svelte';
   import { library } from '../lib/templates.svelte';
   import Segmented from './Segmented.svelte';
@@ -12,11 +12,12 @@
   import PedestalFields from './PedestalFields.svelte';
   import TemplatePanel from './TemplatePanel.svelte';
 
-  let { R, def, onreset }: { R: BuildResult; def: AnimalDef; onreset: () => void } = $props();
+  let { R, def, onreset }: { R: BuildResult; def: Subject; onreset: () => void } = $props();
 
-  const animals = $derived(Object.values(library.all).map(d => [d.id, d.name] as Option));
+  const animals = $derived(Object.values(library.all).filter(d => d.kind === 'animal').map(d => [d.id, d.name] as Option));
   const FAMILY_OPTIONS: [Family, string][] = [['concrete', 'Beton'], ['wool', 'Wolle'], ['terracotta', 'Keramik']];
   const FACING_OPTIONS: [Facing, string][] = [['N', 'Nord'], ['E', 'Ost'], ['S', 'Süd'], ['W', 'West']];
+  const TURN_OPTIONS: [Facing, string][] = [['N', 'Original'], ['E', '90° ⟳'], ['S', '180°'], ['W', '90° ⟲']];
   const FAMILY_HINT: Record<Family, string> = {
     concrete: 'Beton hat die kräftigsten Farben.',
     wool: 'Wolle ist leicht zu bekommen, brennt aber.',
@@ -34,6 +35,7 @@
 
     <TemplatePanel {def} />
 
+    {#if def.kind === 'animal'}
     <!-- Einstellmöglichkeiten der Vorlage, z. B. Haltung, Schwanz, Hörner -->
     {#each def.options as o (def.id + o.key)}
       <div class="grp">
@@ -59,9 +61,13 @@
       <Segmented name="family" label="Blockart" options={FAMILY_OPTIONS} bind:value={settings.family} />
       <p class="hint">{FAMILY_HINT[settings.family]}</p>
     </div>
+    {/if}
 
-    <SwapPanel roles={R.roles} />
+    <SwapPanel roles={R.roles} hint={def.kind === 'animal'
+      ? 'Für jeden Teil der Figur kannst du einen anderen Block nehmen. „Standard“ nutzt die Farbe aus Fell und Blockart.'
+      : 'Jede Blockart des Bauwerks lässt sich durch einen anderen Block ersetzen.'} />
 
+    {#if def.kind === 'animal'}
     <div class="grp">
       <div class="lbl">Augenfarbe</div>
       <EyePicker bind:value={settings.eyes} />
@@ -73,6 +79,13 @@
       <div class="lbl">Blickrichtung</div>
       <Segmented name="facing" label="Blickrichtung" options={FACING_OPTIONS} bind:value={settings.facing} />
     </div>
+    {:else}
+    <div class="grp">
+      <div class="lbl">Drehung</div>
+      <Segmented name="facing" label="Drehung" options={TURN_OPTIONS} bind:value={settings.facing} />
+      <p class="hint">Treppen, Türen, Zäune und Schienen drehen sich mit.</p>
+    </div>
+    {/if}
 
     <div class="grp">
       <label class="check"><input type="checkbox" bind:checked={settings.hollow}> Innen hohl bauen</label>

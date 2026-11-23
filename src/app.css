@@ -156,3 +156,8 @@ body{margin:0}
 .wrap.dropping .panel,.wrap.dropping .card{opacity:.55}
 .drop-hint{position:fixed;inset:12px;display:grid;place-items:center;border:3px dashed var(--accent);border-radius:12px;
   background:color-mix(in srgb, var(--bg) 70%, transparent);font-family:var(--f-display);font-size:28px;color:var(--accent);pointer-events:none;z-index:10}
+.tpl-list li.current .tpl-pick b{color:var(--accent)}
+.tpl-pick{font:inherit;font-size:13px;text-align:left;background:none;border:0;padding:2px 0;color:var(--ink);cursor:pointer;min-width:0;overflow-wrap:anywhere}
+.tpl-pick:hover b{text-decoration:underline}
+.tpl-pick:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.brand h1{overflow-wrap:anywhere}

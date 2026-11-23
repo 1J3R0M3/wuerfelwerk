@@ -1,5 +1,6 @@
 import type { ColorName, Family } from './blocks';
 import type { TemplateJSON } from './template/format';
+import type { Imported } from './import/common';
 
 /**
  * Körperzone. Bekannte Zonen (body, head, face, leg, tail, …) haben feste deutsche Namen und Sonderregeln
@@ -52,6 +53,7 @@ export interface AnimalDefaults { opts: Record<string, string>; coat: string; ey
 
 /** Ein fertig übersetztes Tier, bereit zum Bauen */
 export interface AnimalDef {
+  kind: 'animal';
   id: string;
   /** „Katze“ – für Sätze wie „Katze schaut nach Norden“ */
   name: string;
@@ -71,6 +73,18 @@ export interface AnimalDef {
   /** die Vorlage, aus der das Tier entstand */
   source: TemplateJSON;
 }
+
+/** Ein importiertes Bauwerk (.schem, .litematic, .nbt, .vox) mit festen Blöcken */
+export interface StructureDef extends Imported {
+  kind: 'structure';
+  id: string;
+  fileName: string;
+  /** Originaldatei, damit der Import im Browser gespeichert werden kann */
+  bytes: Uint8Array;
+}
+
+/** Was gebaut wird: ein Tier aus einer Vorlage oder ein importiertes Bauwerk */
+export type Subject = AnimalDef | StructureDef;
 
 /** Was das Tier sich merkt, wenn man zu einem anderen wechselt */
 export interface AnimalMemory { opts: Record<string, string>; coat: string; eyes: ColorName; swaps: Record<string, string> }

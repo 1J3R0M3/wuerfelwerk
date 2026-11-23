@@ -1,6 +1,6 @@
 /* Ebenenplan: Draufsicht einer Ebene, Raster mit 5er-Linien, blasse Felder zeigen die Ebene darunter */
 
-import { BLOCKS } from '../core/blocks';
+import { blockInfo } from '../core/blockinfo';
 import type { BuildResult } from '../core/types';
 import { shade, type Theme } from './canvas';
 
@@ -22,7 +22,7 @@ export function drawPlan(ctx: CanvasRenderingContext2D, R: BuildResult, layer: n
   for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) {
     const px = LAB + x * c + 1, pz = LAB + z * c + 1, v = grid[(L * D + z) * W + x];
     if (v) {
-      ctx.fillStyle = shade(BLOCKS[pal[v]!].hex, 1);
+      ctx.fillStyle = shade(blockInfo(pal[v]!).hex, 1);
       ctx.fillRect(px, pz, c - 1, c - 1);
       if (c >= 12) {
         ctx.fillStyle = 'rgba(255,255,255,.22)'; ctx.fillRect(px, pz, c - 1, 2); ctx.fillRect(px, pz, 2, c - 1);
@@ -32,7 +32,7 @@ export function drawPlan(ctx: CanvasRenderingContext2D, R: BuildResult, layer: n
       const u = grid[((L - 1) * D + z) * W + x];
       if (u) {
         ctx.globalAlpha = 0.2;
-        ctx.fillStyle = shade(BLOCKS[pal[u]!].hex, 1);
+        ctx.fillStyle = shade(blockInfo(pal[u]!).hex, 1);
         ctx.fillRect(px, pz, c - 1, c - 1);
         ctx.globalAlpha = 1;
       }

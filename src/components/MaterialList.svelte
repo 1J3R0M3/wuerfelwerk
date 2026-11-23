@@ -1,13 +1,14 @@
 <script lang="ts">
-  import { BLOCKS } from '../core/blocks';
-  import { materialText, sortedIds, stacks } from '../core/materials';
+  import { blockInfo, fullId } from '../core/blockinfo';
+  import { itemCounts, itemTotal, materialText, stacks } from '../core/materials';
   import type { BuildResult } from '../core/types';
   import { copyText } from '../lib/clipboard';
 
   let { R, title }: { R: BuildResult; title: string } = $props();
   let toast = $state('');
 
-  const ids = $derived(sortedIds(R));
+  const items = $derived(itemCounts(R));
+  const total = $derived(itemTotal(R));
 
   async function copy() {
     toast = await copyText(materialText(R, title)) ? 'Materialliste kopiert.' : 'Kopieren ging nicht. Bitte die Tabelle markieren.';
@@ -23,16 +24,16 @@
     <table>
       <thead><tr><th>Block</th><th>ID</th><th class="num">Anzahl</th><th class="num">Stapel</th></tr></thead>
       <tbody>
-        {#each ids as id (id)}
+        {#each items as [id, n] (id)}
           <tr>
-            <td><span class="blk"><i class="sw" style:background={BLOCKS[id].hex}></i>{BLOCKS[id].de}</span></td>
-            <td class="id">{id}</td>
-            <td class="num">{R.counts[id]}</td>
-            <td class="num">{stacks(R.counts[id])}</td>
+            <td><span class="blk"><i class="sw" style:background={blockInfo(id).hex}></i>{blockInfo(id).de}</span></td>
+            <td class="id">{fullId(id).replace(/^minecraft:/, '')}</td>
+            <td class="num">{n}</td>
+            <td class="num">{stacks(n)}</td>
           </tr>
         {/each}
       </tbody>
-      <tfoot><tr><td colspan="2">Gesamt</td><td class="num">{R.total}</td><td class="num">{Math.ceil(R.total / 64)} Stapel</td></tr></tfoot>
+      <tfoot><tr><td colspan="2">Gesamt</td><td class="num">{total}</td><td class="num">{Math.ceil(total / 64)} Stapel</td></tr></tfoot>
     </table>
   </div>
   <p class="toast" aria-live="polite">{toast}</p>

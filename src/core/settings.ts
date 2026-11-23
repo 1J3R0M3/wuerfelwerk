@@ -2,10 +2,14 @@
 
 import { COLORS, isBlock, type ColorName } from './blocks';
 import { EYES } from './eyes';
-import type { AnimalDef, AnimalMemory, BuildSettings, Settings } from './types';
+import type { AnimalDefaults, AnimalMemory, BuildSettings, Settings, Subject } from './types';
 
-/** Tiere, die gerade verfügbar sind (mitgeliefert und selbst geladen) */
-export type Registry = Record<string, AnimalDef>;
+/** Was gerade verfügbar ist: mitgelieferte und geladene Tiere, importierte Bauwerke */
+export type Registry = Record<string, Subject>;
+
+/** Startwerte für Optionen, Fell und Augen. Bauwerke haben nichts davon. */
+export const subjectDefaults = (def: Subject): AnimalDefaults =>
+  def.kind === 'animal' ? def.defaults : { opts: {}, coat: '', eyes: 'black' };
 
 export const STORE_KEY = 'tierstatue-v2';
 /** Speicher der ersten Version: wird beim ersten Start übernommen */
@@ -27,9 +31,10 @@ const ENUMS = {
   pedSize: ['auto', 'custom'],
 } as const;
 
-export function defaultSettings(def: AnimalDef): Settings {
+export function defaultSettings(def: Subject): Settings {
+  const d = subjectDefaults(def);
   return {
-    animal: def.id, opts: { ...def.defaults.opts }, coat: def.defaults.coat, eyes: def.defaults.eyes,
+    animal: def.id, opts: { ...d.opts }, coat: d.coat, eyes: d.eyes,
     scale: 1.2, family: 'concrete', head: 1.0, facing: 'N', hollow: false,
     pedestal: true, pedShape: 'rect', pedSize: 'auto', pedMargin: 1, pedW: 20, pedD: 20, pedH: 1, pedMat: 'stone_bricks',
     seed: 7, slash: true, cut: false, world: true, per: {}, swaps: {},
@@ -42,7 +47,8 @@ const cleanSwaps = (v: unknown): Record<string, string> =>
 const isEye = (v: unknown): v is ColorName => EYES.some(e => e[0] === v);
 
 /** Optionen, Fell und Augen müssen zum Tier passen */
-export function validAnimalState<T extends Pick<Settings, 'opts' | 'coat' | 'eyes'>>(s: T, def: AnimalDef): T {
+export function validAnimalState<T extends Pick<Settings, 'opts' | 'coat' | 'eyes'>>(s: T, def: Subject): T {
+  if (def.kind === 'structure') { s.opts = {}; return s; }
   const opts: Record<string, string> = {};
   for (const o of def.options) {
     const v = s.opts?.[o.key];
@@ -91,7 +97,7 @@ export function sanitize(raw: unknown, reg: Registry, fallback = 'cat'): Setting
     const mem: AnimalMemory = {
       opts: isObj(m.opts) ? m.opts as Record<string, string> : {},
       coat: typeof m.coat === 'string' ? m.coat : '',
-      eyes: (COLORS as readonly unknown[]).includes(m.eyes) ? m.eyes as ColorName : reg[a].defaults.eyes,
+      eyes: (COLORS as readonly unknown[]).includes(m.eyes) ? m.eyes as ColorName : subjectDefaults(reg[a]).eyes,
       swaps: cleanSwaps(m.swaps),
     };
     s.per[a] = validAnimalState(mem, reg[a]);
@@ -117,8 +123,10 @@ export function switchAnimal(s: Settings, a: string, reg: Registry) {
   if (a === s.animal || !Object.hasOwn(reg, a)) return;
   s.per[s.animal] = { opts: { ...s.opts }, coat: s.coat, eyes: s.eyes, swaps: s.swaps };
   s.animal = a;
-  const def = reg[a], mem = s.per[a];
-  Object.assign(s, { opts: { ...def.defaults.opts }, coat: def.defaults.coat, eyes: def.defaults.eyes, swaps: {} }, mem ? { ...mem, opts: { ...mem.opts } } : {});
+  const def = reg[a], mem = s.per[a], d = subjectDefaults(def);
+  // Bauwerke haben kein Fell und keine Augen: die bisherigen Werte bleiben einfach stehen
+  const base = def.kind === 'animal' ? { opts: { ...d.opts }, coat: d.coat, eyes: d.eyes } : { opts: {} };
+  Object.assign(s, base, { swaps: {} }, mem ? (def.kind === 'animal' ? { ...mem, opts: { ...mem.opts } } : { swaps: mem.swaps }) : {});
   validAnimalState(s, def);
 }
 

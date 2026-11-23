@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { BLOCKS } from '../core/blocks';
+  import { blockInfo, fullId } from '../core/blockinfo';
   import { layerCounts } from '../core/materials';
   import type { BuildResult } from '../core/types';
   import { fitCanvas, readTheme } from '../render/canvas';
@@ -66,14 +66,14 @@
   <p class="info">
     {#if info}
       Spalte <b>{info.x + 1}</b> · Reihe <b>{info.z + 1}</b> ·
-      {#if info.id}<b>{BLOCKS[info.id].de}</b> <span class="mono">minecraft:{info.id}</span>{:else}leer{/if}
+      {#if info.id}<b>{blockInfo(info.id).de}</b> <span class="mono">{fullId(info.id)}</span>{:else}leer{/if}
     {:else}
       Tippe auf ein Feld, um den Block zu sehen. Blasse Felder zeigen die Ebene darunter.
     {/if}
   </p>
   <ul class="chips" aria-label="Blöcke in dieser Ebene">
     {#each chips as [id, c] (id)}
-      <li><i class="sw" style:background={BLOCKS[id].hex}></i>{BLOCKS[id].de} <b>{c}</b></li>
+      <li><i class="sw" style:background={blockInfo(id).hex}></i>{blockInfo(id).de} <b>{c}</b></li>
     {/each}
   </ul>
 </article>

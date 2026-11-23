@@ -1,6 +1,7 @@
 /* 3D-Ansicht: Blöcke nach Tiefe sortiert zeichnen (Maleralgorithmus), verdeckte Flächen weglassen */
 
-import { BLOCKS, GROUND } from '../core/blocks';
+import { GROUND } from '../core/blocks';
+import { blockInfo } from '../core/blockinfo';
 import { hash3 } from '../core/noise';
 import type { BuildResult } from '../core/types';
 import { shade, type Theme } from './canvas';
@@ -89,7 +90,7 @@ export function drawIso(ctx: CanvasRenderingContext2D, w: number, h: number, R: 
   ctx.ellipse(g[0], g[1], rx, rx * sp * 0.9, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  const cols = pal.map(id => id ? { top: shade(BLOCKS[id].hex, 1.0), side: sides.map(sd => shade(BLOCKS[id].hex, sd.f)) } : null);
+  const cols = pal.map(id => id ? { top: shade(blockInfo(id).hex, 1.0), side: sides.map(sd => shade(blockInfo(id).hex, sd.f)) } : null);
   const list: [number, BuildResult['blocks'][number], number][] = [];
   for (const b of blocks) {
     if (b.y > maxY) continue;
