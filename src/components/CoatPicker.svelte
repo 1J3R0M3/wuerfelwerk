@@ -18,7 +18,7 @@
   {#each Object.entries(coats) as [k, c] (k)}
     <label>
       <input type="radio" name="coat" value={k} checked={value === k} onchange={() => (value = k)}>
-      <span><i class="sw" style:background={swatch(c)}></i>{c.de}</span>
+      <span><i class="sw" style:background={swatch(c)}></i>{c.name}</span>
     </label>
   {/each}
 </div>

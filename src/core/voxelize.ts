@@ -1,13 +1,18 @@
 /* Aus einem Modell und den Einstellungen wird ein Blockraster: Figur, Sockel, Drehung */
 
 import { isBlock, type ColorName } from './blocks';
-import { ANIMALS } from './animals';
 import { frac, noise3 } from './noise';
-import type { BuildResult, BuildSettings, Coat, Model, Spot, Zone } from './types';
+import type { AnimalDef, BuildResult, BuildSettings, Coat, Model, Spot, Zone } from './types';
 
 interface Voxel { zone: Zone; t?: number; x: number; y: number; z: number; i: number; j: number; k: number; inner?: boolean }
 
-const ZONE_LABEL: Record<Zone, string> = {
+export interface BuildOptions {
+  /** schwebende Teile mit dem Rest der Figur verbinden (Standard: an) */
+  connect?: boolean;
+}
+
+/** Deutsche Namen der bekannten Zonen. Unbekannte Zonen heißen „Fell“, wenn die Vorlage nichts anderes sagt. */
+export const ZONE_LABEL: Record<Zone, string> = {
   body: 'Fell', haunch: 'Fell', head: 'Fell', neck: 'Fell', face: 'Gesicht', leg: 'Beine', tail: 'Schwanz', chest: 'Brust', muzzle: 'Schnauze',
   paw: 'Pfoten', ear: 'Ohren', eye: 'Augen', pupil: 'Pupillen', nose: 'Nase', horn: 'Hörner', hoof: 'Hufe', udder: 'Euter', tailTip: 'Schwanzspitze',
 };
@@ -38,10 +43,61 @@ const ROT = {
   W: (x: number, z: number) => [z, -x],
 } as const;
 
-export function buildStatue(st: BuildSettings): BuildResult {
-  const A = ANIMALS[st.animal];
+/**
+ * Schwebende Teile verbinden: Jede Gruppe von Blöcken, die nicht (über Flächen) mit dem Boden verbunden ist,
+ * bekommt eine Brücke aus Blöcken ihrer eigenen Zone zum nächsten Block, der es ist.
+ */
+function connectFloating(V: Map<string, Voxel>, key: (i: number, j: number, k: number) => string, step: number) {
+  const seen = new Set<string>(), comps: Voxel[][] = [];
+  for (const [kk, v0] of V) {
+    if (seen.has(kk)) continue;
+    const comp: Voxel[] = [], stack = [v0];
+    seen.add(kk);
+    while (stack.length) {
+      const v = stack.pop()!;
+      comp.push(v);
+      for (const [di, dj, dk] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) {
+        const nk = key(v.i + di, v.j + dj, v.k + dk), n = V.get(nk);
+        if (n && !seen.has(nk)) { seen.add(nk); stack.push(n); }
+      }
+    }
+    comps.push(comp);
+  }
+  if (comps.length < 2) return;
+  let grounded = comps.filter(c => c.some(v => v.j === 0));
+  if (!grounded.length) grounded = [comps.reduce((a, b) => b.length > a.length ? b : a)];
+  const anchor: Voxel[] = grounded.flat();
+  const floating = comps.filter(c => !grounded.includes(c)).sort((a, b) => b.length - a.length);
+  for (const comp of floating) {
+    // nächstes Blockpaar zwischen schwebender Gruppe und verbundenem Teil
+    let best = Infinity, a = comp[0], b = anchor[0];
+    for (const p of comp) for (const q of anchor) {
+      const d = (p.i - q.i) ** 2 + (p.j - q.j) ** 2 + (p.k - q.k) ** 2;
+      if (d < best) { best = d; a = p; b = q; }
+    }
+    // Brücke Schritt für Schritt entlang der Achse mit dem größten Abstand
+    let { i, j, k } = a;
+    const added: Voxel[] = [];
+    for (let guard = 0; guard < 200; guard++) {
+      const di = b.i - i, dj = b.j - j, dk = b.k - k;
+      if (Math.abs(di) + Math.abs(dj) + Math.abs(dk) <= 1) break;
+      if (Math.abs(dj) >= Math.abs(di) && Math.abs(dj) >= Math.abs(dk)) j += Math.sign(dj);
+      else if (Math.abs(di) >= Math.abs(dk)) i += Math.sign(di);
+      else k += Math.sign(dk);
+      const kk = key(i, j, k);
+      if (V.has(kk)) continue;
+      const v: Voxel = { zone: a.zone, t: a.t, x: i * step, y: (j + 0.5) * step, z: (k + 0.5) * step, i, j, k };
+      V.set(kk, v);
+      added.push(v);
+    }
+    anchor.push(...comp, ...added);
+  }
+}
+
+export function buildStatue(A: AnimalDef, st: BuildSettings, opts: BuildOptions = {}): BuildResult {
   const step = 1 / st.scale, M = A.make(st, step), coat = A.coats[st.coat];
-  const iMax = Math.ceil(6.8 / step), jMax = Math.ceil(M.yMax / step), k0 = Math.floor(-11 / step), k1 = Math.ceil(12.5 / step);
+  const b = M.bounds;
+  const iMax = Math.ceil(b.x / step) + 1, jMax = Math.ceil(b.yMax / step) + 1, k0 = Math.floor(b.zMin / step) - 1, k1 = Math.ceil(b.zMax / step) + 1;
   const key = (i: number, j: number, k: number) => i + ',' + j + ',' + k;
 
   // Abtasten: Blockmitte x = i·step, y/z = (n + 0.5)·step
@@ -77,6 +133,9 @@ export function buildStatue(st: BuildSettings): BuildResult {
       V.set(key(i, j, k), { zone: src.zone, t: src.t, x: i * step, y: (j + 0.5) * step, z: (k + 0.5) * step, i, j, k });
     }
   }
+
+  if (!V.size) throw new Error('Die Figur ist leer: keine Form liegt über dem Boden (y > 0)');
+  if (opts.connect !== false) connectFloating(V, key, step);
 
   // vorderster Block einer Spalte (von Norden gesehen) bekommt Augen / Nase
   const paintFront = (i: number, j: number, zones: Zone[], mark: Zone) => {

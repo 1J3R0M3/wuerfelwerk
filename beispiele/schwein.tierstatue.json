@@ -1,0 +1,50 @@
+{
+  "format": "tierstatue-vorlage",
+  "version": 1,
+  "id": "schwein",
+  "name": "Schwein",
+  "title": "Schweine",
+  "author": "Tierstatue (Beispiel)",
+  "license": "CC0",
+  "description": "Beispielvorlage: ein stehendes Schwein mit Steh- oder Schlappohren und Ringelschwanz.",
+  "options": [
+    { "key": "ears", "label": "Ohren", "choices": [["up", "Stehohren"], ["floppy", "Schlappohren"]], "default": "up" },
+    { "key": "tail", "label": "Schwanz", "choices": [["curl", "Geringelt"], ["straight", "Hängend"]], "default": "curl" }
+  ],
+  "defaults": { "coat": "pink", "eyes": "black" },
+  "vars": [
+    { "set": {
+      "headCy": 4.8,
+      "headZ": -4.4,
+      "thin": "step*0.55"
+    } }
+  ],
+  "parts": [
+    { "zone": "muzzle", "shape": "ellipsoid", "center": [0, "headCy - 0.5*hs", "headZ - 1.7*hs"], "radius": ["1.0*hs", "0.85*hs", "0.7*hs"] },
+    { "zone": "ear", "when": { "ears": "up" }, "shape": "pyramid", "mirror": true,
+      "base": ["1.2*hs", "headCy + 1.3*hs", "headZ + 0.3*hs"], "height": "1.6*hs",
+      "halfWidth": "0.8*hs", "halfDepth": "max(0.3*hs, thin)", "tilt": "0.4*hs", "pad": "step*0.2" },
+    { "zone": "ear", "when": { "ears": "floppy" }, "shape": "ellipsoid", "mirror": true,
+      "center": ["1.6*hs", "headCy + 1.0*hs", "headZ - 0.7*hs"], "radius": ["0.9*hs", "max(0.3*hs, thin)", "1.0*hs"] },
+    { "zone": "head", "shape": "ellipsoid", "center": [0, "headCy", "headZ"], "radius": ["2.1*hs", "1.9*hs", "1.8*hs"] },
+    { "zone": "leg", "shape": "tube", "mirror": true, "points": [[1.5, 0.3, -2.8], [1.5, 2.8, -2.8]], "radius": 0.85,
+      "subzones": [{ "zone": "hoof", "where": { "yMax": 0.9 } }] },
+    { "zone": "leg", "shape": "tube", "mirror": true, "points": [[1.5, 0.3, 3.0], [1.5, 2.8, 3.0]], "radius": 0.85,
+      "subzones": [{ "zone": "hoof", "where": { "yMax": 0.9 } }] },
+    { "zone": "tail", "unless": ["body"], "when": { "tail": "curl" }, "shape": "tube", "radius": "max(0.35, thin)",
+      "points": [[0, 5.0, 4.5], [0.4, 5.6, 5.2], [1.0, 5.5, 5.6], [1.0, 4.9, 5.5], [0.5, 5.0, 5.2]] },
+    { "zone": "tail", "unless": ["body"], "when": { "tail": "straight" }, "shape": "tube", "radius": "max(0.35, thin)",
+      "points": [[0, 5.0, 4.5], [0, 4.6, 5.3], [0, 3.8, 5.6]] },
+    { "id": "body", "zone": "body", "shape": "superellipsoid", "center": [0, 4.2, 0.3], "radius": [2.6, 2.2, 4.4], "power": 2.4 }
+  ],
+  "eyes": { "on": ["head"], "spots": [{ "x": "0.9*hs", "y": "headCy + 0.45*hs", "rx": "0.3*hs", "ry": "0.3*hs", "mirror": true }] },
+  "nose": { "on": ["muzzle"], "spots": [{ "x": "0.4*hs", "y": "headCy - 0.45*hs", "rx": "0.25*hs", "ry": "0.3*hs", "mirror": true }] },
+  "zoneLabels": { "muzzle": "Rüssel", "nose": "Nasenlöcher" },
+  "coats": {
+    "pink": { "name": "Rosa", "fur": "pink", "nose": "brown", "map": { "hoof": "gray" } },
+    "spotted": { "name": "Bunt gefleckt", "fur": "pink", "patches": [["black", 0, 0.4]], "patchScale": 2.0, "patchSkip": ["muzzle", "hoof"],
+      "nose": "brown", "map": { "hoof": "gray" } },
+    "boar": { "name": "Wildschwein", "fur": "brown", "nose": "black", "map": { "muzzle": "gray", "hoof": "black", "ear": "black" } },
+    "black": { "name": "Schwarz", "fur": "black", "nose": "gray", "map": { "muzzle": "pink", "hoof": "gray" } }
+  }
+}

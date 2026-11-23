@@ -1,19 +1,20 @@
 <script lang="ts">
-  import { ANIMALS, ANIMAL_OPTIONS } from '../core/animals';
-  import { RANGES, nextSeed, switchAnimal } from '../core/settings';
+  import { RANGES, nextSeed } from '../core/settings';
   import type { Family } from '../core/blocks';
-  import type { BuildResult, Facing } from '../core/types';
-  import { settings } from '../lib/state.svelte';
+  import type { AnimalDef, BuildResult, Facing, Option } from '../core/types';
+  import { chooseAnimal, settings } from '../lib/state.svelte';
+  import { library } from '../lib/templates.svelte';
   import Segmented from './Segmented.svelte';
   import RangeField from './RangeField.svelte';
   import CoatPicker from './CoatPicker.svelte';
   import EyePicker from './EyePicker.svelte';
   import SwapPanel from './SwapPanel.svelte';
   import PedestalFields from './PedestalFields.svelte';
+  import TemplatePanel from './TemplatePanel.svelte';
 
-  let { R, onreset }: { R: BuildResult; onreset: () => void } = $props();
+  let { R, def, onreset }: { R: BuildResult; def: AnimalDef; onreset: () => void } = $props();
 
-  const A = $derived(ANIMALS[settings.animal]);
+  const animals = $derived(Object.values(library.all).map(d => [d.id, d.name] as Option));
   const FAMILY_OPTIONS: [Family, string][] = [['concrete', 'Beton'], ['wool', 'Wolle'], ['terracotta', 'Keramik']];
   const FACING_OPTIONS: [Facing, string][] = [['N', 'Nord'], ['E', 'Ost'], ['S', 'Süd'], ['W', 'West']];
   const FAMILY_HINT: Record<Family, string> = {
@@ -28,20 +29,27 @@
   <form autocomplete="off" onsubmit={e => e.preventDefault()}>
     <div class="grp">
       <div class="lbl">Tier</div>
-      <Segmented name="animal" label="Tier" options={ANIMAL_OPTIONS} value={settings.animal} onchange={a => switchAnimal(settings, a)} />
+      <Segmented name="animal" label="Tier" options={animals} value={settings.animal} onchange={chooseAnimal} />
     </div>
 
-    <div class="grp">
-      <div class="lbl">Haltung</div>
-      <Segmented name="pose" label="Haltung" options={A.poses} bind:value={settings.pose} />
-    </div>
+    <TemplatePanel {def} />
+
+    <!-- Einstellmöglichkeiten der Vorlage, z. B. Haltung, Schwanz, Hörner -->
+    {#each def.options as o (def.id + o.key)}
+      <div class="grp">
+        <div class="lbl">{o.label}</div>
+        <Segmented name="opt-{o.key}" label={o.label} options={o.choices} value={settings.opts[o.key]}
+          onchange={v => (settings.opts[o.key] = v)} />
+        {#if o.hint}<p class="hint">{o.hint}</p>{/if}
+      </div>
+    {/each}
 
     <RangeField id="scale" label="Größe" out="{R.statueH} Blöcke hoch" range={RANGES.scale} bind:value={settings.scale} />
 
     <div class="grp">
       <div class="lbl">Fell</div>
-      <CoatPicker coats={A.coats} bind:value={settings.coat} />
-      {#if A.coats[settings.coat]?.patches}
+      <CoatPicker coats={def.coats} bind:value={settings.coat} />
+      {#if def.coats[settings.coat]?.patches}
         <button type="button" class="btn small" onclick={() => (settings.seed = nextSeed(settings.seed))}>Flecken neu verteilen</button>
       {/if}
     </div>
@@ -58,20 +66,6 @@
       <div class="lbl">Augenfarbe</div>
       <EyePicker bind:value={settings.eyes} />
     </div>
-
-    <div class="grp">
-      <div class="lbl">Schwanz</div>
-      <Segmented name="tail" label="Schwanz" options={A.tails} bind:value={settings.tail} />
-    </div>
-
-    {#each A.extras as x (x.key)}
-      <div class="grp">
-        <div class="lbl">{x.label}</div>
-        <Segmented name={x.key} label={x.label} options={x.options} value={settings[x.key]}
-          onchange={v => Object.assign(settings, { [x.key]: v })} />
-        {#if x.hint}<p class="hint">{x.hint}</p>{/if}
-      </div>
-    {/each}
 
     <RangeField id="head" label="Kopfgröße" out={headText(settings.head)} range={RANGES.head} bind:value={settings.head} />
 

@@ -22,19 +22,27 @@ Die Pfade sind relativ, die Seite läuft also auch in einem Unterordner. Einen N
 
 ```
 src/
+  templates/     mitgelieferte Tiere als JSON-Vorlagen (Katze, Kuh)
   core/          reine Logik ohne Oberfläche, gut testbar
+    template/      Vorlagenformat, Formel-Parser, Prüfung, Übersetzung
     blocks.ts      Blockkatalog mit Namen und Farben
     shapes.ts      Grundformen (Ellipsoid, Röhre, …)
-    animals/       ein Modul je Tier: Form, Fellvarianten, Optionen
     voxelize.ts    Modell → Blockraster mit Sockel und Drehung
     commands.ts    Raster → Minecraft-Befehle
     materials.ts   Materialliste
     settings.ts    Standardwerte, Prüfen gespeicherter Werte
   render/        Zeichnen auf Canvas (3D-Ansicht, Ebenenplan)
   components/    Svelte-Oberfläche
-  lib/           gemeinsamer Zustand, Zwischenablage
+  lib/           gemeinsamer Zustand, Vorlagen-Bibliothek, Zwischenablage
 tests/           Vitest
+beispiele/       Beispielvorlage (Schwein)
+docs/            Anleitung für eigene Vorlagen
 legacy/          alte Einzeldatei, dient als Referenz für den Vergleichstest
 ```
 
-Ein neues Tier: Datei in `src/core/animals/` nach dem Muster von `cat.ts` anlegen und in `animals/index.ts` eintragen.
+## Eigene Tiere
+
+Jedes Tier ist eine JSON-Vorlage. Im Tool lädt man sie unter „Vorlagen“ oder zieht die Datei auf die Seite.
+Das Format ist in [docs/VORLAGEN.md](docs/VORLAGEN.md) beschrieben, ein Beispiel liegt in
+[beispiele/schwein.tierstatue.json](beispiele/schwein.tierstatue.json).
+Ein Tier fest mitliefern: JSON nach `src/templates/` legen und in `src/core/animals.ts` eintragen.

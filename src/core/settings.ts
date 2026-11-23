@@ -1,10 +1,15 @@
 /* Einstellungen: Standardwerte, Prüfen von gespeicherten Werten, Tierwechsel */
 
 import { COLORS, isBlock, type ColorName } from './blocks';
-import { ANIMALS, EYES } from './animals';
-import type { BuildSettings, Settings } from './types';
+import { EYES } from './eyes';
+import type { AnimalDef, AnimalMemory, BuildSettings, Settings } from './types';
 
-export const STORE_KEY = 'katzenstatue-v1';
+/** Tiere, die gerade verfügbar sind (mitgeliefert und selbst geladen) */
+export type Registry = Record<string, AnimalDef>;
+
+export const STORE_KEY = 'tierstatue-v2';
+/** Speicher der ersten Version: wird beim ersten Start übernommen */
+export const LEGACY_STORE_KEY = 'katzenstatue-v1';
 
 export const RANGES = {
   scale: { min: 0.8, max: 2.8, step: 0.1 },
@@ -18,16 +23,14 @@ export const RANGES = {
 const ENUMS = {
   family: ['concrete', 'wool', 'terracotta'],
   facing: ['N', 'E', 'S', 'W'],
-  base: ['round', 'flat', 'wide'],
-  horns: ['none', 'short', 'long'],
   pedShape: ['rect', 'round'],
   pedSize: ['auto', 'custom'],
 } as const;
 
-export function defaultSettings(animal = 'cat'): Settings {
+export function defaultSettings(def: AnimalDef): Settings {
   return {
-    animal, ...ANIMALS[animal].defaults,
-    scale: 1.2, family: 'concrete', head: 1.0, facing: 'N', hollow: false, base: 'flat', horns: 'short',
+    animal: def.id, opts: { ...def.defaults.opts }, coat: def.defaults.coat, eyes: def.defaults.eyes,
+    scale: 1.2, family: 'concrete', head: 1.0, facing: 'N', hollow: false,
     pedestal: true, pedShape: 'rect', pedSize: 'auto', pedMargin: 1, pedW: 20, pedD: 20, pedH: 1, pedMat: 'stone_bricks',
     seed: 7, slash: true, cut: false, world: true, per: {}, swaps: {},
   };
@@ -36,24 +39,44 @@ export function defaultSettings(animal = 'cat'): Settings {
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const cleanSwaps = (v: unknown): Record<string, string> =>
   isObj(v) ? Object.fromEntries(Object.entries(v).filter((e): e is [string, string] => isBlock(e[1]))) : {};
+const isEye = (v: unknown): v is ColorName => EYES.some(e => e[0] === v);
 
-/** Pose, Schwanz, Fell und Augen müssen zum Tier passen */
-export function validAnimalState<T extends Pick<Settings, 'animal' | 'pose' | 'tail' | 'coat' | 'eyes'>>(s: T): T {
-  const A = ANIMALS[s.animal];
-  if (!A.poses.some(p => p[0] === s.pose)) s.pose = A.defaults.pose;
-  if (!A.tails.some(p => p[0] === s.tail)) s.tail = A.defaults.tail;
-  if (!Object.hasOwn(A.coats, s.coat)) s.coat = A.defaults.coat;
-  if (!EYES.some(e => e[0] === s.eyes)) s.eyes = A.defaults.eyes;
+/** Optionen, Fell und Augen müssen zum Tier passen */
+export function validAnimalState<T extends Pick<Settings, 'opts' | 'coat' | 'eyes'>>(s: T, def: AnimalDef): T {
+  const opts: Record<string, string> = {};
+  for (const o of def.options) {
+    const v = s.opts?.[o.key];
+    opts[o.key] = o.choices.some(c => c[0] === v) ? v : o.default;
+  }
+  s.opts = opts;
+  if (!Object.hasOwn(def.coats, s.coat)) s.coat = def.defaults.coat;
+  if (!isEye(s.eyes)) s.eyes = def.defaults.eyes;
   return s;
 }
 
+/** Einstellungen der ersten Version: pose, tail, base und horns lagen direkt in den Einstellungen */
+function migrateV1(raw: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...raw };
+  const pick = (o: Record<string, unknown>, keys: string[]) => Object.fromEntries(keys.filter(k => typeof o[k] === 'string').map(k => [k, o[k]]));
+  const extra = (animal: string) => animal === 'cat' ? pick(raw, ['base']) : animal === 'cow' ? pick(raw, ['horns']) : {};
+  const animal = typeof raw.animal === 'string' ? raw.animal : 'cat';
+  out.opts = { ...pick(raw, ['pose', 'tail']), ...extra(animal) };
+  if (isObj(raw.per)) out.per = Object.fromEntries(Object.entries(raw.per).map(([a, m]) =>
+    [a, isObj(m) ? { opts: { ...pick(m, ['pose', 'tail']), ...extra(a) }, coat: m.coat, eyes: m.eyes, swaps: m.swaps } : m]));
+  return out;
+}
+
 /** Macht aus beliebigen gespeicherten Daten gültige Einstellungen */
-export function sanitize(raw: unknown): Settings {
-  const s = defaultSettings(isObj(raw) && typeof raw.animal === 'string' && Object.hasOwn(ANIMALS, raw.animal) ? raw.animal : 'cat');
+export function sanitize(raw: unknown, reg: Registry, fallback = 'cat'): Settings {
+  if (isObj(raw) && !isObj(raw.opts) && ('pose' in raw || 'tail' in raw)) raw = migrateV1(raw);
+  const first = Object.hasOwn(reg, fallback) ? fallback : Object.keys(reg)[0];
+  const animal = isObj(raw) && typeof raw.animal === 'string' && Object.hasOwn(reg, raw.animal) ? raw.animal : first;
+  const s = defaultSettings(reg[animal]);
   if (!isObj(raw)) return s;
   const out = s as unknown as Record<string, unknown>;
-  for (const k of ['pose', 'tail', 'coat'] as const) if (typeof raw[k] === 'string') s[k] = raw[k];
-  if (typeof raw.eyes === 'string' && (COLORS as readonly string[]).includes(raw.eyes)) s.eyes = raw.eyes as ColorName;
+  if (isObj(raw.opts)) s.opts = Object.fromEntries(Object.entries(raw.opts).filter((e): e is [string, string] => typeof e[1] === 'string'));
+  if (typeof raw.coat === 'string') s.coat = raw.coat;
+  if (isEye(raw.eyes)) s.eyes = raw.eyes;
   for (const [k, r] of Object.entries(RANGES)) {
     const v = raw[k];
     if (typeof v === 'number' && Number.isFinite(v)) out[k] = Math.min(r.max, Math.max(r.min, v));
@@ -64,25 +87,24 @@ export function sanitize(raw: unknown): Settings {
   if (isBlock(raw.pedMat)) s.pedMat = raw.pedMat;
   s.swaps = cleanSwaps(raw.swaps);
   if (isObj(raw.per)) for (const [a, m] of Object.entries(raw.per)) {
-    if (!Object.hasOwn(ANIMALS, a) || !isObj(m)) continue;
-    const d = ANIMALS[a].defaults;
-    const { pose, tail, coat, eyes } = validAnimalState({
-      animal: a,
-      pose: typeof m.pose === 'string' ? m.pose : d.pose,
-      tail: typeof m.tail === 'string' ? m.tail : d.tail,
-      coat: typeof m.coat === 'string' ? m.coat : d.coat,
-      eyes: (COLORS as readonly unknown[]).includes(m.eyes) ? m.eyes as ColorName : d.eyes,
-    });
-    s.per[a] = { pose, tail, coat, eyes, swaps: cleanSwaps(m.swaps) };
+    if (!Object.hasOwn(reg, a) || !isObj(m)) continue;
+    const mem: AnimalMemory = {
+      opts: isObj(m.opts) ? m.opts as Record<string, string> : {},
+      coat: typeof m.coat === 'string' ? m.coat : '',
+      eyes: (COLORS as readonly unknown[]).includes(m.eyes) ? m.eyes as ColorName : reg[a].defaults.eyes,
+      swaps: cleanSwaps(m.swaps),
+    };
+    s.per[a] = validAnimalState(mem, reg[a]);
   }
-  return validAnimalState(s);
+  return validAnimalState(s, reg[animal]);
 }
 
-export function loadSettings(): Settings {
+export function loadSettings(reg: Registry): Settings {
   try {
-    return sanitize(JSON.parse(localStorage.getItem(STORE_KEY) || 'null'));
+    const raw = localStorage.getItem(STORE_KEY) ?? localStorage.getItem(LEGACY_STORE_KEY);
+    return sanitize(JSON.parse(raw || 'null'), reg);
   } catch {
-    return defaultSettings();
+    return sanitize(null, reg);
   }
 }
 
@@ -90,20 +112,21 @@ export function saveSettings(s: Settings) {
   try { localStorage.setItem(STORE_KEY, JSON.stringify(s)); } catch { /* privates Fenster o. Ä. */ }
 }
 
-/** Wechselt das Tier. Das bisherige Tier merkt sich Pose, Schwanz, Fell, Augen und eigene Blöcke. */
-export function switchAnimal(s: Settings, a: string) {
-  if (a === s.animal || !Object.hasOwn(ANIMALS, a)) return;
-  s.per[s.animal] = { pose: s.pose, tail: s.tail, coat: s.coat, eyes: s.eyes, swaps: s.swaps };
+/** Wechselt das Tier. Das bisherige Tier merkt sich Optionen, Fell, Augen und eigene Blöcke. */
+export function switchAnimal(s: Settings, a: string, reg: Registry) {
+  if (a === s.animal || !Object.hasOwn(reg, a)) return;
+  s.per[s.animal] = { opts: { ...s.opts }, coat: s.coat, eyes: s.eyes, swaps: s.swaps };
   s.animal = a;
-  Object.assign(s, ANIMALS[a].defaults, { swaps: {} }, s.per[a] ?? {});
-  validAnimalState(s);
+  const def = reg[a], mem = s.per[a];
+  Object.assign(s, { opts: { ...def.defaults.opts }, coat: def.defaults.coat, eyes: def.defaults.eyes, swaps: {} }, mem ? { ...mem, opts: { ...mem.opts } } : {});
+  validAnimalState(s, def);
 }
 
 /** Nur was das Bauwerk verändert, als einfache Kopie (ohne Ansichtsoptionen) */
 export function buildInput(s: Settings): BuildSettings {
   return {
-    animal: s.animal, pose: s.pose, tail: s.tail, coat: s.coat, eyes: s.eyes, scale: s.scale, family: s.family, head: s.head,
-    facing: s.facing, hollow: s.hollow, base: s.base, horns: s.horns, pedestal: s.pedestal, pedShape: s.pedShape, pedSize: s.pedSize,
+    animal: s.animal, opts: { ...s.opts }, coat: s.coat, eyes: s.eyes, scale: s.scale, family: s.family, head: s.head,
+    facing: s.facing, hollow: s.hollow, pedestal: s.pedestal, pedShape: s.pedShape, pedSize: s.pedSize,
     pedMargin: s.pedMargin, pedW: s.pedW, pedD: s.pedD, pedH: s.pedH, pedMat: s.pedMat, seed: s.seed, swaps: { ...s.swaps },
   };
 }

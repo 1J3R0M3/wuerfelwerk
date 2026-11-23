@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { buildStatue } from '../src/core/voxelize';
 import { buildCommands } from '../src/core/commands';
 import { stacks } from '../src/core/materials';
+import { BUILTIN } from '../src/core/animals';
 import { buildInput, defaultSettings, sanitize, switchAnimal } from '../src/core/settings';
+import type { BuildResult } from '../src/core/types';
+import { sample } from './sample';
+
+const cat = BUILTIN.cat, cow = BUILTIN.cow;
 
 /* Befehle wieder in ein Raster zurückspielen und mit dem Original vergleichen */
 function replay(cmds: string[], W: number, H: number, D: number, pal: (string | null)[]) {
@@ -17,10 +22,27 @@ function replay(cmds: string[], W: number, H: number, D: number, pal: (string | 
   return grid;
 }
 
+/* Anzahl der Teile, die nicht über Flächen mit der untersten Ebene verbunden sind */
+function floatingParts(R: BuildResult) {
+  const { W, H, D, grid } = R, seen = new Uint8Array(W * H * D), at = (x: number, y: number, z: number) => (y * D + z) * W + x;
+  const stack: [number, number, number][] = [];
+  for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) if (grid[at(x, 0, z)]) { seen[at(x, 0, z)] = 1; stack.push([x, 0, z]); }
+  while (stack.length) {
+    const [x, y, z] = stack.pop()!;
+    for (const [a, b, c] of [[x + 1, y, z], [x - 1, y, z], [x, y + 1, z], [x, y - 1, z], [x, y, z + 1], [x, y, z - 1]]) {
+      if (a < 0 || b < 0 || c < 0 || a >= W || b >= H || c >= D || seen[at(a, b, c)] || !grid[at(a, b, c)]) continue;
+      seen[at(a, b, c)] = 1; stack.push([a, b, c]);
+    }
+  }
+  let n = 0;
+  for (let i = 0; i < grid.length; i++) if (grid[i] && !seen[i]) n++;
+  return n;
+}
+
 describe('Befehle', () => {
   it('bauen genau das Raster nach', () => {
-    for (const a of ['cat', 'cow']) {
-      const R = buildStatue({ ...buildInput(defaultSettings(a)), hollow: true, facing: 'E' });
+    for (const def of [cat, cow]) {
+      const R = buildStatue(def, { ...buildInput(defaultSettings(def)), hollow: true, facing: 'E' });
       const cmds = buildCommands(R, true);
       expect(cmds.every(c => c.startsWith('/'))).toBe(true);
       expect(Array.from(replay(cmds, R.W, R.H, R.D, R.pal))).toEqual(Array.from(R.grid));
@@ -28,37 +50,60 @@ describe('Befehle', () => {
   });
 });
 
+describe('schwebende Teile', () => {
+  it('lange Hörner bei kleiner Größe: ohne Verbinden schwebt etwas, mit Verbinden nicht', () => {
+    const s = { ...buildInput(defaultSettings(cow)), opts: { pose: 'stand', tail: 'hang', horns: 'long' }, pedestal: false };
+    expect(floatingParts(buildStatue(cow, s, { connect: false }))).toBeGreaterThan(0);
+    expect(floatingParts(buildStatue(cow, s))).toBe(0);
+  });
+  it('in keiner Stichprobe schwebt ein Block', () => {
+    for (const s of sample(60, 7)) expect(floatingParts(buildStatue(BUILTIN[s.animal], { ...s, hollow: false }))).toBe(0);
+  });
+});
+
 describe('Sockel', () => {
   it('eigene Maße werden vergrößert, wenn die Figur nicht passt', () => {
-    const R = buildStatue({ ...buildInput(defaultSettings('cow')), pedSize: 'custom', pedW: 5, pedD: 5 });
+    const R = buildStatue(cow, { ...buildInput(defaultSettings(cow)), pedSize: 'custom', pedW: 5, pedD: 5 });
     expect(R.ped!.adjusted).toBe(true);
     expect(R.ped!.w).toBeGreaterThan(5);
   });
   it('erste Ebene ist voll belegt', () => {
-    const R = buildStatue(buildInput(defaultSettings('cat')));
+    const R = buildStatue(cat, buildInput(defaultSettings(cat)));
     expect(R.pedH).toBe(1);
-    const first = Array.from(R.grid.subarray(0, R.W * R.D));
-    expect(first.every(v => v !== 0)).toBe(true);
+    expect(Array.from(R.grid.subarray(0, R.W * R.D)).every(v => v !== 0)).toBe(true);
   });
 });
 
 describe('Einstellungen', () => {
   it('kaputte gespeicherte Werte werden ersetzt', () => {
-    const s = sanitize({ animal: 'drache', scale: 99, family: 'gold', pedMat: 'constructor', swaps: { Fell: 'nix', Augen: 'gold_block' } });
+    const s = sanitize({ animal: 'drache', opts: { pose: 'fliegt' }, scale: 99, family: 'gold', pedMat: 'constructor', swaps: { Fell: 'nix', Augen: 'gold_block' } }, BUILTIN);
     expect(s.animal).toBe('cat');
+    expect(s.opts).toEqual({ pose: 'sit', tail: 'wrap', base: 'flat' });
     expect(s.scale).toBe(2.8);
     expect(s.family).toBe('concrete');
     expect(s.pedMat).toBe('stone_bricks');
     expect(s.swaps).toEqual({ Augen: 'gold_block' });
   });
+  it('Einstellungen der ersten Version werden übernommen', () => {
+    const v1 = { animal: 'cow', pose: 'graze', tail: 'side', horns: 'long', base: 'wide', coat: 'angus', eyes: 'black', scale: 1.5,
+      per: { cat: { pose: 'lie', tail: 'up', coat: 'calico', eyes: 'yellow', swaps: { Fell: 'gold_block' } } }, swaps: {} };
+    const s = sanitize(v1, BUILTIN);
+    expect(s.animal).toBe('cow');
+    expect(s.opts).toEqual({ pose: 'graze', tail: 'side', horns: 'long' });
+    expect(s.coat).toBe('angus');
+    expect(s.scale).toBe(1.5);
+    expect(s.per.cat).toEqual({ opts: { pose: 'lie', tail: 'up', base: 'wide' }, coat: 'calico', eyes: 'yellow', swaps: { Fell: 'gold_block' } });
+  });
   it('Tierwechsel merkt sich die Auswahl je Tier', () => {
-    const s = defaultSettings('cat');
-    s.coat = 'calico'; s.swaps = { Fell: 'gold_block' };
-    switchAnimal(s, 'cow');
+    const s = defaultSettings(cat);
+    s.coat = 'calico'; s.opts.pose = 'lie'; s.swaps = { Fell: 'gold_block' };
+    switchAnimal(s, 'cow', BUILTIN);
     expect(s.coat).toBe('holstein');
+    expect(s.opts).toEqual({ pose: 'stand', tail: 'hang', horns: 'short' });
     expect(s.swaps).toEqual({});
-    switchAnimal(s, 'cat');
+    switchAnimal(s, 'cat', BUILTIN);
     expect(s.coat).toBe('calico');
+    expect(s.opts.pose).toBe('lie');
     expect(s.swaps).toEqual({ Fell: 'gold_block' });
   });
 });

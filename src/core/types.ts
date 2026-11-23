@@ -1,9 +1,12 @@
 import type { ColorName, Family } from './blocks';
+import type { TemplateJSON } from './template/format';
 
-/** Körperzonen. Sie bestimmen Farbe und Namen in „Blöcke selbst wählen“. */
-export type Zone =
-  | 'body' | 'haunch' | 'head' | 'neck' | 'face' | 'leg' | 'tail' | 'chest' | 'muzzle' | 'paw'
-  | 'ear' | 'eye' | 'pupil' | 'nose' | 'horn' | 'hoof' | 'udder' | 'tailTip';
+/**
+ * Körperzone. Bekannte Zonen (body, head, face, leg, tail, …) haben feste deutsche Namen und Sonderregeln
+ * für Streifen; Vorlagen dürfen aber auch eigene Zonen erfinden.
+ * eye, pupil und nose werden vom Programm gemalt.
+ */
+export type Zone = string;
 
 export interface Hit { zone: Zone; t?: number }
 
@@ -16,7 +19,8 @@ export interface Model {
   hs: number;
   headCy: number;
   tailLen: number;
-  yMax: number;
+  /** Ausdehnung aller Formen, damit nur dieser Bereich abgetastet wird */
+  bounds: { x: number; yMax: number; zMin: number; zMax: number };
   eyes: Spot[];
   eyeZones: Zone[];
   noses: Spot[];
@@ -25,7 +29,7 @@ export interface Model {
 
 /** Fell-Variante: map legt Farben für einzelne Zonen fest, patches verteilt Flecken, stripe zeichnet Tigerstreifen */
 export interface Coat {
-  de: string;
+  name: string;
   fur: ColorName;
   stripe?: ColorName;
   /** [Farbe, Rauschen von, Rauschen bis] */
@@ -34,44 +38,47 @@ export interface Coat {
   patchSkip?: Zone[];
   nose: ColorName;
   earInner?: ColorName;
-  map: Partial<Record<Zone, ColorName>>;
+  map: Record<Zone, ColorName>;
 }
 
 export type Option<T extends string = string> = [value: T, label: string];
 
 export type Facing = 'N' | 'E' | 'S' | 'W';
-export type Base = 'round' | 'flat' | 'wide';
-export type Horns = 'none' | 'short' | 'long';
 
-/** Zusätzliche Einstellungen, die nur manche Tiere haben */
-export type ExtraKey = 'base' | 'horns';
-export interface ExtraGroup { key: ExtraKey; label: string; options: Option[]; hint?: string }
+/** Einstellmöglichkeit eines Tiers, z. B. Haltung oder Hörner */
+export interface OptionDef { key: string; label: string; choices: Option[]; default: string; hint?: string }
 
-export interface AnimalDefaults { pose: string; tail: string; coat: string; eyes: ColorName }
+export interface AnimalDefaults { opts: Record<string, string>; coat: string; eyes: ColorName }
 
+/** Ein fertig übersetztes Tier, bereit zum Bauen */
 export interface AnimalDef {
   id: string;
   /** „Katze“ – für Sätze wie „Katze schaut nach Norden“ */
-  de: string;
+  name: string;
   /** Wortanfang der Überschrift: „Katzen“ + „statue“ */
-  h1: string;
-  poses: Option[];
-  tails: Option[];
+  title: string;
+  author?: string;
+  description?: string;
+  license?: string;
+  /** mitgeliefert (true) oder vom Nutzer geladen */
+  builtin: boolean;
+  options: OptionDef[];
   coats: Record<string, Coat>;
   defaults: AnimalDefaults;
-  extras: ExtraGroup[];
   /** Abweichende Namen von Körperteilen, z. B. Nase → Nüstern */
-  zoneLabels?: Partial<Record<Zone, string>>;
+  zoneLabels: Record<Zone, string>;
   make(st: BuildSettings, step: number): Model;
+  /** die Vorlage, aus der das Tier entstand */
+  source: TemplateJSON;
 }
 
 /** Was das Tier sich merkt, wenn man zu einem anderen wechselt */
-export interface AnimalMemory { pose: string; tail: string; coat: string; eyes: ColorName; swaps: Record<string, string> }
+export interface AnimalMemory { opts: Record<string, string>; coat: string; eyes: ColorName; swaps: Record<string, string> }
 
 export interface Settings {
   animal: string;
-  pose: string;
-  tail: string;
+  /** Optionen der Vorlage, z. B. {pose: 'sit', tail: 'wrap'} */
+  opts: Record<string, string>;
   coat: string;
   eyes: ColorName;
   scale: number;
@@ -79,8 +86,6 @@ export interface Settings {
   head: number;
   facing: Facing;
   hollow: boolean;
-  base: Base;
-  horns: Horns;
   pedestal: boolean;
   pedShape: 'rect' | 'round';
   pedSize: 'auto' | 'custom';

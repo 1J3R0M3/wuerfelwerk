@@ -1,6 +1,6 @@
 <script lang="ts">
   import { colorHex, type ColorName } from '../core/blocks';
-  import { EYES } from '../core/animals';
+  import { EYES } from '../core/eyes';
 
   let { value = $bindable() }: { value: ColorName } = $props();
 </script>
