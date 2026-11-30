@@ -138,6 +138,44 @@ select{font:inherit;font-size:14px;padding:6px 8px;border:1px solid var(--line);
 .chips{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
 .chips li{display:flex;align-items:center;gap:6px;font-size:12.5px;padding:3px 8px 3px 4px;border:1px solid var(--line);border-radius:3px;font-variant-numeric:tabular-nums}
 .chips .sw{width:14px;height:14px}
+/* Ebenenplan: Koordinaten, Fortschritt, Legende */
+.coords{border:1px solid var(--line);border-radius:4px;padding:0 10px}
+.coords summary{cursor:pointer;font-size:13.5px;font-weight:600;padding:8px 0;list-style:none;display:flex;gap:6px;align-items:baseline}
+.coords summary::-webkit-details-marker{display:none}
+.coords summary::after{content:"▾";color:var(--muted);font-size:12px;margin-left:auto}
+.coords[open] summary::after{content:"▴"}
+.coords summary .muted{font-weight:400;font-family:var(--f-mono);font-size:12.5px}
+.coords summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.coords[open]{padding-bottom:10px;display:flex;flex-direction:column;gap:8px}
+.coords-row{display:flex;gap:8px}
+.coords-row input{flex:1;min-width:0;font:inherit;font-family:var(--f-mono);font-size:14px;padding:6px 9px;border:1px solid var(--line);border-radius:4px;background:var(--canvas);color:var(--ink)}
+.coords-row input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.coords-row input[aria-invalid="true"]{border-color:var(--accent)}
+.coords-msg{font-size:12.5px;color:var(--muted);min-height:1.2em;font-variant-numeric:tabular-nums}
+.coords-msg b{color:var(--ink);font-family:var(--f-mono);font-weight:600}
+.layer-title .ycoord{font-family:var(--f-mono);font-size:14px;font-weight:600;color:var(--accent);margin-right:auto}
+.layer-title .tick{color:var(--accent)}
+.layer-strip{display:flex;gap:2px;height:14px}
+.layer-strip button{flex:1;min-width:3px;padding:0;border:0;border-radius:2px;cursor:pointer;
+  background:linear-gradient(to top,var(--accent) calc(var(--part) * 100%),var(--grid) 0)}
+.layer-strip button.done{background:var(--accent)}
+.layer-strip button.empty{background:transparent;box-shadow:inset 0 0 0 1px var(--grid)}
+.layer-strip button.cur{outline:2px solid var(--ink);outline-offset:1px}
+.layer-strip button:hover{filter:brightness(1.15)}
+.layer-strip button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.progress-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:13px}
+.progress-row .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:600}
+.progress-row .btn:disabled{cursor:default}
+.linkish{font:inherit;font-size:12.5px;background:none;border:0;padding:0;color:var(--muted);text-decoration:underline;cursor:pointer;margin-left:auto}
+.linkish:hover{color:var(--accent)}
+.planbox canvas.rowhot{cursor:pointer}
+.legend{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;font-size:12.5px;color:var(--muted)}
+.legend span{display:flex;align-items:center;gap:6px}
+.legend .check{font-size:12.5px;margin-left:auto}
+.legend .check input{width:14px;height:14px}
+.lg{display:inline-block;width:14px;height:14px;border-radius:2px}
+.lg-out{border:2px dashed var(--ink)}
+.lg-float{background:repeating-linear-gradient(135deg,#B9B9B9 0 2px,#2A2A2A 2px 4px)}
 
 /* Tabelle */
 .tbl{overflow-x:auto}

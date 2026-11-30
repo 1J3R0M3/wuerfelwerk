@@ -1,14 +1,14 @@
 /* Hilfen fürs Zeichnen: Farbschema aus CSS, Schattierung, scharfe Canvas auf hochauflösenden Bildschirmen */
 
 export interface Theme {
-  canvas: string; grid: string; gridStrong: string; muted: string; accent: string;
+  canvas: string; grid: string; gridStrong: string; ink: string; muted: string; accent: string;
   edge: string; shadow: string; skyTop: string; skyBottom: string; fontMono: string;
 }
 
 export function readTheme(): Theme {
   const cs = getComputedStyle(document.documentElement), v = (n: string) => cs.getPropertyValue(n).trim();
   return {
-    canvas: v('--canvas'), grid: v('--grid'), gridStrong: v('--grid-strong'), muted: v('--muted'), accent: v('--accent'),
+    canvas: v('--canvas'), grid: v('--grid'), gridStrong: v('--grid-strong'), ink: v('--ink'), muted: v('--muted'), accent: v('--accent'),
     edge: v('--edge'), shadow: v('--shadow'), skyTop: v('--sky-top'), skyBottom: v('--sky-bottom'), fontMono: v('--f-mono'),
   };
 }
