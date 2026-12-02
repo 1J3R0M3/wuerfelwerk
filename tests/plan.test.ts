@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cellKind, fmtCoord, layerDiff, layerProgress, parsePos, rowKeys, worldX, worldY, worldZ } from '../src/core/plan';
+import { cellKind, fmtCoord, layerDiff, layerProgress, parsePos, rowKeys, schematicOrigin, worldX, worldY, worldZ } from '../src/core/plan';
 import { buildCommands } from '../src/core/commands';
 import type { BuildResult } from '../src/core/types';
 
@@ -37,6 +37,10 @@ describe('Spielkoordinaten', () => {
     // setblock ~x ~y ~z: dieselbe Verschiebung wie worldX/worldY/worldZ
     const [, x, y, z] = first.split(' ').map(s => s === '~' ? 0 : +s.slice(1));
     expect(R.grid[(y * R.D + (z - 1)) * R.W + (x - 1)]).toBe(2);
+  });
+  it('setzen den Litematica-Ursprung auf die untere Nordwest-Ecke', () => {
+    expect(schematicOrigin([100, 64, -40])).toEqual([101, 64, -39]);
+    expect(schematicOrigin([-1, -60, -1])).toEqual([0, -60, 0]);
   });
   it('schreibt negative Zahlen mit echtem Minus', () => {
     expect(fmtCoord(-38)).toBe('−38');

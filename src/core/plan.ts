@@ -23,6 +23,12 @@ export const worldX = (p: Pos, x: number) => p[0] + 1 + x;
 export const worldY = (p: Pos, layer: number) => p[1] + layer;
 export const worldZ = (p: Pos, z: number) => p[2] + 1 + z;
 
+/**
+ * Ursprung der Schematic-Platzierung (Litematica „Origin“): die untere Nordwest-Ecke des Bauwerks.
+ * Litematica legt den Ursprung beim Laden auf den Standort selbst; erst dieser Wert passt zu Befehlen und Ebenenplan.
+ */
+export const schematicOrigin = (p: Pos): Pos => [worldX(p, 0), worldY(p, 0), worldZ(p, 0)];
+
 /** Minuszeichen statt Bindestrich, damit negative Zahlen gut lesbar sind */
 export const fmtCoord = (v: number) => v < 0 ? '−' + -v : String(v);
 

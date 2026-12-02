@@ -2,6 +2,8 @@
   import { exportFile, fileSlug, STRUCTURE_BLOCK_LIMIT, type ExportFormat } from '../core/export';
   import type { BuildResult, Subject } from '../core/types';
   import { download } from '../lib/download';
+  import { fmtCoord, schematicOrigin } from '../core/plan';
+  import { plan } from '../lib/plan.svelte';
 
   let { R, def, title }: { R: BuildResult; def: Subject; title: string } = $props();
 
@@ -15,6 +17,8 @@
   ];
   const tooBigForBlock = $derived(Math.max(R.W, R.H, R.D) > STRUCTURE_BLOCK_LIMIT);
   const slug = $derived(fileSlug(title));
+  // Standort aus dem Ebenenplan; daraus der Ursprung, an dem Litematica das Hologramm passend zu Plan und Befehlen zeigt
+  const origin = $derived(plan.pos ? schematicOrigin(plan.pos) : null);
 
   async function save(f: ExportFormat, ext: string) {
     busy = f;
@@ -49,6 +53,17 @@
       </div>
     {/each}
   </div>
+  <div class="origin">
+    <h3>Ursprung für Litematica</h3>
+    {#if origin}
+      <p class="origin-xyz">X <b>{fmtCoord(origin[0])}</b> · Y <b>{fmtCoord(origin[1])}</b> · Z <b>{fmtCoord(origin[2])}</b></p>
+      <p class="note">Litematica setzt den Ursprung beim Laden auf deinen Standort. Trag diese drei Zahlen unter
+        „Schematic Placements“ → „Configure“ bei „Origin“ ein, dann liegt das Hologramm genau dort, wo Ebenenplan und Befehle bauen.</p>
+    {:else}
+      <p class="note">Trag im Ebenenplan unter „Koordinaten im Spiel“ deinen Standort ein, dann steht hier, wohin die Schematic gehört.
+        Ohne Angabe: Ursprung einen Block östlich und südlich von deinem Standort (X + 1, Z + 1), Y bleibt gleich.</p>
+    {/if}
+  </div>
   <details class="howto">
     <summary>So fügst du die Datei ein</summary>
     <dl>
@@ -56,7 +71,9 @@
       <dd>Datei nach <code>config/worldedit/schematics/</code> (Server: <code>plugins/WorldEdit/schematics/</code>), dann
         <code>//schem load {slug}</code> und <code>//paste</code>. Die Nordwest-Ecke landet wie bei den Befehlen bei <code>~1 ~ ~1</code>.</dd>
       <dt>Litematica</dt>
-      <dd>Datei nach <code>.minecraft/schematics/</code>, im Spiel mit <kbd>M</kbd> das Menü öffnen, „Load Schematics“ und platzieren.</dd>
+      <dd>Datei nach <code>.minecraft/schematics/</code>, im Spiel mit <kbd>M</kbd> das Menü öffnen, „Load Schematics“ und platzieren.
+        Danach unter „Schematic Placements“ → „Configure“ den Ursprung
+        {#if origin}auf <code>{origin.join(' ')}</code>{:else}auf den oben genannten Wert{/if} setzen.</dd>
       <dt>Strukturblock</dt>
       <dd>Datei nach <code>saves/&lt;Welt&gt;/generated/minecraft/structures/</code>. Dann <code>/place template minecraft:{slug}</code>
         oder einen Strukturblock im Lademodus mit dem Namen <code>{slug}</code>.
