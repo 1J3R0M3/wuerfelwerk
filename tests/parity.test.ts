@@ -32,8 +32,12 @@ const norm = (R: BuildResult) => ({
 const same = (s: BuildSettings) =>
   expect(norm(buildStatue(BUILTIN[s.animal], s, { connect: false }))).toEqual(norm(legacy.compute(toLegacy(s))));
 
+/** Liegend, ohne Euter und mit Kuhglocke gab es früher nicht: solche Stichproben auf alte Werte zurücksetzen */
+const legacyOnly = (s: BuildSettings): BuildSettings => s.animal !== 'cow' ? s
+  : { ...s, opts: { ...s.opts, pose: s.opts.pose === 'lie' ? 'stand' : s.opts.pose, udder: 'yes', bell: 'none' } };
+
 describe('JSON-Vorlagen ergeben dasselbe wie die alte Version', () => {
   it('Standard-Katze', () => same(buildInput(defaultSettings(BUILTIN.cat))));
   it('Standard-Kuh', () => same(buildInput(defaultSettings(BUILTIN.cow))));
-  it.each(sample(80).map((s, i) => [i, s] as const))('Stichprobe %i', (_i, s) => same(s));
+  it.each(sample(80).map((s, i) => [i, legacyOnly(s)] as const))('Stichprobe %i', (_i, s) => same(s));
 });

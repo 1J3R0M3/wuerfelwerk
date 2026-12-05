@@ -50,9 +50,32 @@ describe('Befehle', () => {
   });
 });
 
+describe('Kuh-Optionen', () => {
+  const base = { ...buildInput(defaultSettings(cow)), pedestal: false };
+  const roles = (opts: Record<string, string>) => buildStatue(cow, { ...base, opts: { ...base.opts, ...opts } }).roles.map(r => r[0]);
+  it('liegend ist niedriger als stehend', () => {
+    const H = (pose: string) => buildStatue(cow, { ...base, opts: { ...base.opts, pose } }).statueH;
+    expect(H('lie')).toBeLessThan(H('stand') - 2);
+  });
+  it('Euter lässt sich abschalten und fehlt im Liegen', () => {
+    expect(roles({})).toContain('Euter');
+    expect(roles({ udder: 'no' })).not.toContain('Euter');
+    expect(roles({ pose: 'lie' })).not.toContain('Euter');
+  });
+  it('Kuhglocke bringt Halsband und Glocke in jeder Haltung', () => {
+    expect(roles({})).not.toContain('Glocke');
+    for (const pose of ['stand', 'graze', 'lie']) expect(roles({ pose, bell: 'bell' })).toEqual(expect.arrayContaining(['Halsband', 'Glocke']));
+  });
+  it('Unterseite verändert nur die liegende Kuh', () => {
+    const grid = (opts: Record<string, string>) => Array.from(buildStatue(cow, { ...base, opts: { ...base.opts, ...opts } }).grid);
+    expect(grid({ base: 'round' })).toEqual(grid({ base: 'wide' }));
+    expect(grid({ pose: 'lie', base: 'round' })).not.toEqual(grid({ pose: 'lie', base: 'wide' }));
+  });
+});
+
 describe('schwebende Teile', () => {
   it('lange Hörner bei kleiner Größe: ohne Verbinden schwebt etwas, mit Verbinden nicht', () => {
-    const s = { ...buildInput(defaultSettings(cow)), opts: { pose: 'stand', tail: 'hang', horns: 'long' }, pedestal: false };
+    const s = { ...buildInput(defaultSettings(cow)), opts: { ...cow.defaults.opts, horns: 'long' }, pedestal: false };
     expect(floatingParts(buildStatue(cow, s, { connect: false }))).toBeGreaterThan(0);
     expect(floatingParts(buildStatue(cow, s))).toBe(0);
   });
@@ -89,7 +112,7 @@ describe('Einstellungen', () => {
       per: { cat: { pose: 'lie', tail: 'up', coat: 'calico', eyes: 'yellow', swaps: { Fell: 'gold_block' } } }, swaps: {} };
     const s = sanitize(v1, BUILTIN);
     expect(s.animal).toBe('cow');
-    expect(s.opts).toEqual({ pose: 'graze', tail: 'side', horns: 'long' });
+    expect(s.opts).toEqual({ pose: 'graze', tail: 'side', horns: 'long', udder: 'yes', bell: 'none', base: 'flat' });
     expect(s.coat).toBe('angus');
     expect(s.scale).toBe(1.5);
     expect(s.per.cat).toEqual({ opts: { pose: 'lie', tail: 'up', base: 'wide' }, coat: 'calico', eyes: 'yellow', swaps: { Fell: 'gold_block' } });
@@ -99,7 +122,7 @@ describe('Einstellungen', () => {
     s.coat = 'calico'; s.opts.pose = 'lie'; s.swaps = { Fell: 'gold_block' };
     switchAnimal(s, 'cow', BUILTIN);
     expect(s.coat).toBe('holstein');
-    expect(s.opts).toEqual({ pose: 'stand', tail: 'hang', horns: 'short' });
+    expect(s.opts).toEqual({ pose: 'stand', tail: 'hang', horns: 'short', udder: 'yes', bell: 'none', base: 'flat' });
     expect(s.swaps).toEqual({});
     switchAnimal(s, 'cat', BUILTIN);
     expect(s.coat).toBe('calico');
