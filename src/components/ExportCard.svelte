@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PixelIcon from './PixelIcon.svelte';
   import { exportFile, fileSlug, STRUCTURE_BLOCK_LIMIT, type ExportFormat } from '../core/export';
   import type { BuildResult, Subject } from '../core/types';
   import { download } from '../lib/download';
@@ -40,7 +41,7 @@
 
 <article class="card">
   <div class="card-h">
-    <h2>Als Datei</h2>
+    <h2><PixelIcon name="book" />Als Datei</h2>
   </div>
   <p class="note">Der ganze Bauplan mit Sockel und deinen Blöcken als Datei. So fügst du die Statue in einem Rutsch ein, statt Befehle einzeln abzuarbeiten.</p>
   <div class="export-list">

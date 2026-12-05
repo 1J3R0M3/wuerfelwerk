@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PixelIcon from './PixelIcon.svelte';
   import { onDestroy, onMount, untrack } from 'svelte';
   import type { BuildResult } from '../core/types';
   import { fitCanvas, readTheme } from '../render/canvas';
@@ -73,9 +74,9 @@
   }
 </script>
 
-<article class="card">
+<article class="card model">
   <div class="card-h">
-    <h2>Modell</h2>
+    <h2><PixelIcon name="grass" />Modell</h2>
     <div class="tools">
       <button type="button" class="btn icon" title="90° nach links drehen" aria-label="90 Grad nach links drehen" onclick={() => (view.yaw += Math.PI / 2)}>⟲</button>
       <button type="button" class="btn icon" title="90° nach rechts drehen" aria-label="90 Grad nach rechts drehen" onclick={() => (view.yaw -= Math.PI / 2)}>⟳</button>

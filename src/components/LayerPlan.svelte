@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PixelIcon from './PixelIcon.svelte';
   import { blockInfo, fullId } from '../core/blockinfo';
   import { layerCounts } from '../core/materials';
   import { cellKind, fmtCoord, layerDiff, layerProgress, parsePos, rowKeys, worldX, worldY, worldZ } from '../core/plan';
@@ -100,7 +101,7 @@
 
 <article class="card">
   <div class="card-h">
-    <h2>Ebenenplan</h2>
+    <h2><PixelIcon name="map" size={26} />Ebenenplan</h2>
     <span class="badge">{compass}</span>
   </div>
 

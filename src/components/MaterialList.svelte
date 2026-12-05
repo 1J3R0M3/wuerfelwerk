@@ -1,4 +1,6 @@
 <script lang="ts">
+  import PixelIcon from './PixelIcon.svelte';
+  import BlockSwatch from './BlockSwatch.svelte';
   import { blockInfo, fullId } from '../core/blockinfo';
   import { boxText, fmt, materialSummary, materialText, shareText, SHULKER_SLOTS, stacks } from '../core/materials';
   import type { BuildResult } from '../core/types';
@@ -16,7 +18,7 @@
 
 <article class="card">
   <div class="card-h">
-    <h2>Materialliste</h2>
+    <h2><PixelIcon name="chest" />Materialliste</h2>
     <button type="button" class="btn" onclick={copy}>Liste kopieren</button>
   </div>
   <p class="mat-sum">
@@ -30,7 +32,7 @@
         {#each m.items as it (it.id)}
           <tr>
             <td>
-              <span class="blk"><i class="sw" style:background={blockInfo(it.id).hex}></i>
+              <span class="blk"><BlockSwatch hex={blockInfo(it.id).hex} />
                 <span><span class="nm">{blockInfo(it.id).de}</span><span class="id">{fullId(it.id).replace(/^minecraft:/, '')}</span></span>
               </span>
             </td>

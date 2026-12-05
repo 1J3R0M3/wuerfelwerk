@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PixelIcon from './PixelIcon.svelte';
   import { buildCommands } from '../core/commands';
   import type { BuildResult } from '../core/types';
   import { copyText } from '../lib/clipboard';
@@ -27,9 +28,9 @@
   }
 </script>
 
-<article class="card">
+<article class="card cmds">
   <div class="card-h">
-    <h2>Befehle</h2>
+    <h2><PixelIcon name="command" />Befehle</h2>
     <div class="tools">
       <button type="button" class="btn" onclick={saveFunction}>.mcfunction</button>
       <button type="button" class="btn" onclick={copy}>Befehle kopieren</button>

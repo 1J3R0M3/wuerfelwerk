@@ -10,6 +10,7 @@
   import MaterialList from './components/MaterialList.svelte';
   import Commands from './components/Commands.svelte';
   import ExportCard from './components/ExportCard.svelte';
+  import PixelIcon from './components/PixelIcon.svelte';
 
   const DIR = { N: 'Norden', E: 'Osten', S: 'Süden', W: 'Westen' } as const;
   const TURN = { N: 'in Originalausrichtung', E: 'um 90° nach rechts gedreht', S: 'um 180° gedreht', W: 'um 90° nach links gedreht' } as const;
@@ -25,6 +26,8 @@
   const R = $derived(built.R);
   const compass = $derived(def.kind === 'animal' ? `N ↑ · ${def.name} schaut nach ${DIR[settings.facing]}` : `N ↑ · ${TURN[settings.facing]}`);
   const title = $derived(def.kind === 'animal' ? def.title + 'statue' : def.name);
+  // Kopf im Titel: Katze und Kuh haben ein eigenes Bild, alles andere bekommt Steinziegel
+  const head = $derived(def.id === 'cat' ? 'cat' : def.id === 'cow' ? 'cow' : 'bricks');
 
   // Start auf der ersten Ebene der Figur, direkt über dem Sockel
   let layer = $state(untrack(() => Math.min(R.H - 1, R.pedH)));
@@ -65,6 +68,7 @@
 <div class="wrap" class:dropping={dragging}>
   <header class="top">
     <div class="brand">
+      <PixelIcon name={head} size={48} />
       {#if def.kind === 'animal'}
         <h1>{def.title}<span>statue</span></h1>
       {:else}
@@ -88,10 +92,15 @@
         <LayerPlan {R} bind:layer animal={def.name} {compass} />
       </section>
 
+      <!-- zwei Spalten, die sich unabhängig füllen: keine Lücke, wenn eine Karte höher ist -->
       <section class="lower">
-        <MaterialList {R} {title} />
-        <Commands {R} {title} />
-        <ExportCard {R} {def} {title} />
+        <div class="col">
+          <MaterialList {R} {title} />
+          <ExportCard {R} {def} {title} />
+        </div>
+        <div class="col">
+          <Commands {R} {title} />
+        </div>
       </section>
     </main>
   </div>
