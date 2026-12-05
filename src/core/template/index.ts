@@ -28,7 +28,7 @@ export function loadTemplate(raw: unknown, builtin = false): LoadResult {
   for (const opts of optionCombos(def)) {
     const desc = Object.entries(opts).map(([k, val]) => `${k}=${val}`).join(', ') || 'Standard';
     try {
-      for (const head of [0.8, 1.4]) for (const step of [1 / 0.8, 1 / 2.8]) def.make({ ...base, opts, head }, step);
+      for (const head of [0.8, 1.4]) for (const step of [1 / 0.8, 1 / def.maxScale]) def.make({ ...base, opts, head }, step);
     } catch (e) {
       errors.push(`Bei ${desc}: ${e instanceof Error ? e.message : String(e)}`);
       if (errors.length >= 5) break;

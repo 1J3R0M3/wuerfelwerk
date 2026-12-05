@@ -2,6 +2,7 @@
 
 import { COLORS, isBlock, type ColorName } from './blocks';
 import { EYES } from './eyes';
+import { MAX_SCALE } from './template/validate';
 import type { AnimalDefaults, AnimalMemory, BuildSettings, Settings, Subject } from './types';
 
 /** Was gerade verfügbar ist: mitgelieferte und geladene Tiere, importierte Bauwerke */
@@ -15,8 +16,11 @@ export const STORE_KEY = 'tierstatue-v2';
 /** Speicher der ersten Version: wird beim ersten Start übernommen */
 export const LEGACY_STORE_KEY = 'katzenstatue-v1';
 
+/** Standard für den größten Wert des Reglers „Größe“; eine Vorlage kann mit maxScale mehr erlauben */
+export const DEFAULT_MAX_SCALE = 2.8;
+
 export const RANGES = {
-  scale: { min: 0.8, max: 2.8, step: 0.1 },
+  scale: { min: 0.8, max: DEFAULT_MAX_SCALE, step: 0.1 },
   head: { min: 0.8, max: 1.4, step: 0.05 },
   pedMargin: { min: 0, max: 8, step: 1 },
   pedW: { min: 5, max: 64, step: 1 },
@@ -30,6 +34,15 @@ const ENUMS = {
   pedShape: ['rect', 'round'],
   pedSize: ['auto', 'custom'],
 } as const;
+
+/** Bereich des Reglers „Größe“ für dieses Tier. Bauwerke haben keine Größe: dort bleibt der Wert für später stehen. */
+export const scaleRange = (def: Subject) =>
+  ({ ...RANGES.scale, max: def.kind === 'animal' ? def.maxScale : MAX_SCALE.max });
+
+const clampScale = (v: number, def: Subject) => {
+  const r = scaleRange(def);
+  return Math.min(r.max, Math.max(r.min, v));
+};
 
 export function defaultSettings(def: Subject): Settings {
   const d = subjectDefaults(def);
@@ -46,8 +59,9 @@ const cleanSwaps = (v: unknown): Record<string, string> =>
   isObj(v) ? Object.fromEntries(Object.entries(v).filter((e): e is [string, string] => isBlock(e[1]))) : {};
 const isEye = (v: unknown): v is ColorName => EYES.some(e => e[0] === v);
 
-/** Optionen, Fell und Augen müssen zum Tier passen */
-export function validAnimalState<T extends Pick<Settings, 'opts' | 'coat' | 'eyes'>>(s: T, def: Subject): T {
+/** Optionen, Fell, Augen und Größe müssen zum Tier passen (z. B. Kuh mit Größe 3,3 → Katze höchstens 2,8) */
+export function validAnimalState<T extends Pick<Settings, 'opts' | 'coat' | 'eyes'> & { scale?: number }>(s: T, def: Subject): T {
+  if (typeof s.scale === 'number') s.scale = clampScale(s.scale, def);
   if (def.kind === 'structure') { s.opts = {}; return s; }
   const opts: Record<string, string> = {};
   for (const o of def.options) {
@@ -85,7 +99,7 @@ export function sanitize(raw: unknown, reg: Registry, fallback = 'cat'): Setting
   if (isEye(raw.eyes)) s.eyes = raw.eyes;
   for (const [k, r] of Object.entries(RANGES)) {
     const v = raw[k];
-    if (typeof v === 'number' && Number.isFinite(v)) out[k] = Math.min(r.max, Math.max(r.min, v));
+    if (typeof v === 'number' && Number.isFinite(v)) out[k] = k === 'scale' ? clampScale(v, reg[animal]) : Math.min(r.max, Math.max(r.min, v));
   }
   for (const [k, list] of Object.entries(ENUMS)) if ((list as readonly unknown[]).includes(raw[k])) out[k] = raw[k];
   for (const k of ['hollow', 'pedestal', 'slash', 'cut', 'world'] as const) if (typeof raw[k] === 'boolean') s[k] = raw[k];

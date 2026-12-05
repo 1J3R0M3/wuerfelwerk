@@ -110,6 +110,8 @@ export interface TemplateJSON {
   author?: string;
   license?: string;
   description?: string;
+  /** größter Wert des Reglers „Größe“ (Standard 2,8). Kleine Tiere dürfen größer werden. */
+  maxScale?: number;
   options: OptionJSON[];
   defaults: { coat: string; eyes: ColorName };
   vars?: VarBlockJSON[];

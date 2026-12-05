@@ -14,6 +14,9 @@ export const LIMITS = {
   spots: 8, coats: 16, patches: 8, zoneLabels: 32,
 } as const;
 
+/** erlaubter Bereich für maxScale */
+export const MAX_SCALE = { min: 1, max: 4 } as const;
+
 /** Namen, die das Programm selbst in Formeln bereitstellt */
 export const BUILTIN_VARS = ['hs', 'step'] as const;
 const WHERE_KEYS: WhereKey[] = ['xMin', 'xMax', 'absXMin', 'absXMax', 'yMin', 'yMax', 'zMin', 'zMax'];
@@ -67,6 +70,8 @@ export function validateTemplate(raw: unknown, eyeColors: readonly string[]): Va
   str(raw.author, 'author', 80, true);
   str(raw.license, 'license', 80, true);
   str(raw.description, 'description', 500, true);
+  if (raw.maxScale !== undefined && !(typeof raw.maxScale === 'number' && raw.maxScale >= MAX_SCALE.min && raw.maxScale <= MAX_SCALE.max))
+    err('maxScale', `Zahl von ${MAX_SCALE.min} bis ${MAX_SCALE.max} erwartet`);
 
   // Optionen
   const optChoices = new Map<string, Set<string>>();

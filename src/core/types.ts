@@ -65,6 +65,8 @@ export interface AnimalDef {
   /** mitgeliefert (true) oder vom Nutzer geladen */
   builtin: boolean;
   options: OptionDef[];
+  /** größter Wert des Reglers „Größe“ */
+  maxScale: number;
   coats: Record<string, Coat>;
   defaults: AnimalDefaults;
   /** Abweichende Namen von Körperteilen, z. B. Nase → Nüstern */

@@ -1,6 +1,6 @@
 <script lang="ts">
   /* Bereich „Figur“: was gebaut wird, Haltung, Größe, Ausrichtung */
-  import { RANGES } from '../../core/settings';
+  import { RANGES, scaleRange } from '../../core/settings';
   import type { BuildResult, Option, Subject } from '../../core/types';
   import { chooseAnimal, settings } from '../../lib/state.svelte';
   import { library } from '../../lib/templates.svelte';
@@ -32,7 +32,7 @@
     </div>
   {/each}
 
-  <RangeField id="scale" label="Größe" out="{R.statueH} Blöcke hoch" range={RANGES.scale} bind:value={settings.scale} />
+  <RangeField id="scale" label="Größe" out="{R.statueH} Blöcke hoch" range={scaleRange(def)} bind:value={settings.scale} />
   <RangeField id="head" label="Kopfgröße" out={headText(settings.head)} range={RANGES.head} bind:value={settings.head} />
 
   <div class="grp">

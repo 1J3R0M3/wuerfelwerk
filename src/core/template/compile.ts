@@ -1,11 +1,12 @@
 /* Übersetzt eine geprüfte Vorlage in ein Tier, das gebaut werden kann */
 
 import { ell, ellS, flatEll, sell, tube, type Solid, type Vec3 } from '../shapes';
+import { DEFAULT_MAX_SCALE } from '../settings';
 import type { AnimalDef, BuildSettings, Coat, Hit, Model, Spot } from '../types';
 import { compileNum, type Compiled, type Env } from './expr';
 import type { FeatureJSON, Num, PartJSON, TemplateJSON, When, WhereKey } from './format';
 
-/** Größte erlaubte Ausdehnung in Modelleinheiten (bei Größe 2,8 etwa 90 × 90 × 135 Blöcke) */
+/** Größte erlaubte Ausdehnung in Modelleinheiten (bei Größe 2,8 etwa 90 × 90 × 135 Blöcke, bei 4 etwa 128 × 128 × 192) */
 export const MAX_EXTENT = { x: 16, y: 32, z: 24 };
 
 export class TemplateError extends Error {}
@@ -171,6 +172,7 @@ export function compileTemplate(t: TemplateJSON, builtin = false): AnimalDef {
   const coats: Record<string, Coat> = Object.fromEntries(Object.entries(t.coats).map(([k, c]) => [k, { ...c, map: { ...c.map } }]));
   return {
     kind: 'animal', id: t.id, name: t.name, title: t.title ?? t.name, author: t.author, description: t.description, license: t.license, builtin,
+    maxScale: t.maxScale ?? DEFAULT_MAX_SCALE,
     options: t.options.map(o => ({ key: o.key, label: o.label, choices: o.choices.map(c => [c[0], c[1]]), default: o.default, hint: o.hint })),
     coats,
     defaults: { opts: Object.fromEntries(t.options.map(o => [o.key, o.default])), coat: t.defaults.coat, eyes: t.defaults.eyes },

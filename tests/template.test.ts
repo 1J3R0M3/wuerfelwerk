@@ -38,6 +38,15 @@ describe('Vorlagen prüfen', () => {
     expect(r.ok, r.ok ? '' : r.errors.join('\n')).toBe(true);
     if (r.ok) expect(buildStatue(r.def, buildInput(defaultSettings(r.def))).total).toBeGreaterThan(100);
   });
+  it('maxScale: Standard 2,8, eigener Wert nur von 1 bis 4', () => {
+    const r = loadTemplate(cat);
+    expect(r.ok && r.def.maxScale).toBe(2.8);
+    const ok = loadTemplate({ ...structuredClone(cat), maxScale: 3.5 });
+    expect(ok.ok && ok.def.maxScale).toBe(3.5);
+    const bad = loadTemplate({ ...structuredClone(cat), maxScale: 9 });
+    expect(bad.ok).toBe(false);
+    if (!bad.ok) expect(bad.errors).toContain('maxScale: Zahl von 1 bis 4 erwartet');
+  });
   it('fremdes JSON', () => {
     const r = loadTemplate({ hallo: 1 });
     expect(r.ok).toBe(false);

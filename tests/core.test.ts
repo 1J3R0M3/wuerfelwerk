@@ -3,7 +3,7 @@ import { buildStatue } from '../src/core/voxelize';
 import { buildCommands } from '../src/core/commands';
 import { stacks } from '../src/core/materials';
 import { BUILTIN } from '../src/core/animals';
-import { buildInput, defaultSettings, sanitize, switchAnimal } from '../src/core/settings';
+import { buildInput, defaultSettings, sanitize, scaleRange, switchAnimal } from '../src/core/settings';
 import type { BuildResult } from '../src/core/types';
 import { sample } from './sample';
 
@@ -70,6 +70,25 @@ describe('Kuh-Optionen', () => {
     const grid = (opts: Record<string, string>) => Array.from(buildStatue(cow, { ...base, opts: { ...base.opts, ...opts } }).grid);
     expect(grid({ base: 'round' })).toEqual(grid({ base: 'wide' }));
     expect(grid({ pose: 'lie', base: 'round' })).not.toEqual(grid({ pose: 'lie', base: 'wide' }));
+  });
+});
+
+describe('Größe je Tier', () => {
+  it('die Kuh wird bei größter Größe mindestens 32 Blöcke hoch, die Katze bleibt bei 2,8', () => {
+    expect(scaleRange(cat).max).toBe(2.8);
+    expect(scaleRange(cow).max).toBe(3.3);
+    const s = { ...buildInput(defaultSettings(cow)), scale: scaleRange(cow).max };
+    expect(buildStatue(cow, s).statueH).toBeGreaterThanOrEqual(32);
+  });
+  it('gespeicherte Größe wird je Tier begrenzt', () => {
+    expect(sanitize({ animal: 'cow', scale: 3.3 }, BUILTIN).scale).toBe(3.3);
+    expect(sanitize({ animal: 'cat', scale: 3.3 }, BUILTIN).scale).toBe(2.8);
+  });
+  it('Wechsel von großer Kuh zur Katze begrenzt die Größe', () => {
+    const s = defaultSettings(cow);
+    s.scale = 3.3;
+    switchAnimal(s, 'cat', BUILTIN);
+    expect(s.scale).toBe(2.8);
   });
 });
 
