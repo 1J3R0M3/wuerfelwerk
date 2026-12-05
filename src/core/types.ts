@@ -98,6 +98,9 @@ export interface Settings {
   coat: string;
   eyes: ColorName;
   scale: number;
+  /** Breite und Länge der Figur als Faktor zur Größe (1 = wie in der Vorlage) */
+  width: number;
+  length: number;
   family: Family;
   head: number;
   facing: Facing;
@@ -133,6 +136,9 @@ export interface BuildResult {
   counts: Record<string, number>;
   total: number;
   statueH: number;
+  /** Breite (quer) und Länge (vorne–hinten) der Figur ohne Sockel, vor der Drehung */
+  statueW: number;
+  statueL: number;
   pedH: number;
   ped: { w: number; d: number; adjusted: boolean } | null;
   /** Körperteile: [Name, häufigster Standard-Block], nach Größe sortiert */

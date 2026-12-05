@@ -52,7 +52,10 @@ const ROT = {
  * Schwebende Teile verbinden: Jede Gruppe von Blöcken, die nicht (über Flächen) mit dem Boden verbunden ist,
  * bekommt eine Brücke aus Blöcken ihrer eigenen Zone zum nächsten Block, der es ist.
  */
-function connectFloating(V: Map<string, Voxel>, key: (i: number, j: number, k: number) => string, step: number) {
+/** Blockgröße in Modelleinheiten je Achse: Breite und Länge lassen sich getrennt von der Höhe strecken */
+interface Steps { x: number; y: number; z: number }
+
+function connectFloating(V: Map<string, Voxel>, key: (i: number, j: number, k: number) => string, s: Steps) {
   const seen = new Set<string>(), comps: Voxel[][] = [];
   for (const [kk, v0] of V) {
     if (seen.has(kk)) continue;
@@ -91,7 +94,7 @@ function connectFloating(V: Map<string, Voxel>, key: (i: number, j: number, k: n
       else k += Math.sign(dk);
       const kk = key(i, j, k);
       if (V.has(kk)) continue;
-      const v: Voxel = { zone: a.zone, t: a.t, x: i * step, y: (j + 0.5) * step, z: (k + 0.5) * step, i, j, k };
+      const v: Voxel = { zone: a.zone, t: a.t, x: i * s.x, y: (j + 0.5) * s.y, z: (k + 0.5) * s.z, i, j, k };
       V.set(kk, v);
       added.push(v);
     }
@@ -152,19 +155,22 @@ function structureFigure(S: StructureDef, st: BuildSettings): Figure {
 }
 
 function animalFigure(A: AnimalDef, st: BuildSettings, opts: BuildOptions): Figure {
-  const step = 1 / st.scale, M = A.make(st, step), coat = A.coats[st.coat];
+  // Breite (x) und Länge (z) strecken oder stauchen die Figur, die Höhe hängt nur an der Größe.
+  // Die Vorlage bekommt den gröbsten Schritt, damit dünne Teile in jeder Richtung mindestens einen Block dick bleiben.
+  const s: Steps = { x: 1 / (st.scale * st.width), y: 1 / st.scale, z: 1 / (st.scale * st.length) };
+  const step = Math.max(s.x, s.y, s.z), M = A.make(st, step), coat = A.coats[st.coat];
   const b = M.bounds;
-  const iMax = Math.ceil(b.x / step) + 1, jMax = Math.ceil(b.yMax / step) + 1, k0 = Math.floor(b.zMin / step) - 1, k1 = Math.ceil(b.zMax / step) + 1;
+  const iMax = Math.ceil(b.x / s.x) + 1, jMax = Math.ceil(b.yMax / s.y) + 1, k0 = Math.floor(b.zMin / s.z) - 1, k1 = Math.ceil(b.zMax / s.z) + 1;
   const key = (i: number, j: number, k: number) => i + ',' + j + ',' + k;
 
-  // Abtasten: Blockmitte x = i·step, y/z = (n + 0.5)·step
+  // Abtasten: Blockmitte x = i·s.x, y = (j + 0.5)·s.y, z = (k + 0.5)·s.z
   const V = new Map<string, Voxel>();
   for (let j = 0; j < jMax; j++) {
-    const y = (j + 0.5) * step;
+    const y = (j + 0.5) * s.y;
     for (let k = k0; k <= k1; k++) {
-      const z = (k + 0.5) * step;
+      const z = (k + 0.5) * s.z;
       for (let i = -iMax; i <= iMax; i++) {
-        const x = i * step, r = M.test(x, y, z);
+        const x = i * s.x, r = M.test(x, y, z);
         if (r) V.set(key(i, j, k), { ...r, x, y, z, i, j, k });
       }
     }
@@ -187,12 +193,12 @@ function animalFigure(A: AnimalDef, st: BuildSettings, opts: BuildOptions): Figu
       for (let jj = j + 1; jj < jMax && !src; jj++) src = V.get(key(i, jj, k));
       src = src || V.get(key(i + 1, j, k)) || V.get(key(i - 1, j, k)) || V.get(key(i, j, k + 1)) || V.get(key(i, j, k - 1));
       if (!src) continue;
-      V.set(key(i, j, k), { zone: src.zone, t: src.t, x: i * step, y: (j + 0.5) * step, z: (k + 0.5) * step, i, j, k });
+      V.set(key(i, j, k), { zone: src.zone, t: src.t, x: i * s.x, y: (j + 0.5) * s.y, z: (k + 0.5) * s.z, i, j, k });
     }
   }
 
   if (!V.size) throw new Error('Die Figur ist leer: keine Form liegt über dem Boden (y > 0)');
-  if (opts.connect !== false) connectFloating(V, key, step);
+  if (opts.connect !== false) connectFloating(V, key, s);
 
   // vorderster Block einer Spalte (von Norden gesehen) bekommt Augen / Nase
   const paintFront = (i: number, j: number, zones: Zone[], mark: Zone) => {
@@ -203,17 +209,17 @@ function animalFigure(A: AnimalDef, st: BuildSettings, opts: BuildOptions): Figu
   };
   const ellCells = (cx: number, cy: number, rx: number, ry: number) => {
     const out: [number, number][] = [];
-    const i0 = Math.floor((cx - rx) / step) - 1, i1 = Math.ceil((cx + rx) / step) + 1, j0 = Math.floor((cy - ry) / step) - 1, j1 = Math.ceil((cy + ry) / step) + 1;
+    const i0 = Math.floor((cx - rx) / s.x) - 1, i1 = Math.ceil((cx + rx) / s.x) + 1, j0 = Math.floor((cy - ry) / s.y) - 1, j1 = Math.ceil((cy + ry) / s.y) + 1;
     for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
-      const a = (i * step - cx) / rx, b = ((j + 0.5) * step - cy) / ry;
+      const a = (i * s.x - cx) / rx, b = ((j + 0.5) * s.y - cy) / ry;
       if (a * a + b * b <= 1) out.push([i, j]);
     }
     return out;
   };
   const spots = (e: Spot) => {
-    const ci = Math.sign(e.x) * Math.round(Math.abs(e.x) / step);
+    const ci = Math.sign(e.x) * Math.round(Math.abs(e.x) / s.x);
     let cells = ellCells(e.x, e.y, e.rx, e.ry);
-    if (!cells.length) cells = [[ci, Math.max(0, Math.round(e.y / step - 0.5))]];
+    if (!cells.length) cells = [[ci, Math.max(0, Math.round(e.y / s.y - 0.5))]];
     return { cells, ci, wide: new Set(cells.map(c => c[0])).size >= 3 };
   };
   for (const e of M.eyes) {
@@ -256,7 +262,8 @@ function finish(fig: Figure, st: BuildSettings): BuildResult {
   const { roles, minI, maxI, minK, maxK, maxJ } = fig;
   let cells = fig.cells;
   const key = (i: number, j: number, k: number) => i + ',' + j + ',' + k;
-  const statueH = maxJ + 1, pedH = st.pedestal ? st.pedH : 0;
+  // Maße der Figur selbst, vor der Drehung: Breite quer zum Tier, Länge von vorne nach hinten
+  const statueH = maxJ + 1, statueW = maxI - minI + 1, statueL = maxK - minK + 1, pedH = st.pedestal ? st.pedH : 0;
   let ped: BuildResult['ped'] = null;
   if (st.pedestal) {
     // Grundfläche: eckig oder rund, automatisch mit Rand oder in eigenen Maßen. Sie wächst, bis die ganze Figur darauf passt.
@@ -325,5 +332,5 @@ function finish(fig: Figure, st: BuildSettings): BuildResult {
   // je Körperteil: Name und sein häufigster Standard-Block
   const roleList = Object.entries(roles).sort((a, b) => b[1].n - a[1].n)
     .map(([label, r]) => [label, Object.entries(r.ids).sort((a, b) => b[1] - a[1])[0][0]] as [string, string]);
-  return { W, H, D, grid, pal, counts, total: out.length, statueH, pedH, ped, roles: roleList };
+  return { W, H, D, grid, pal, counts, total: out.length, statueH, statueW, statueL, pedH, ped, roles: roleList };
 }

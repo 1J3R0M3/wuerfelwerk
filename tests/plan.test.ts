@@ -12,7 +12,7 @@ function tiny(): BuildResult {
   set(0, 1, 0, 1); // wie darunter
   set(1, 1, 0, 2); // anderer Block
   set(0, 1, 1, 2); // nichts darunter
-  return { W, H, D, grid, pal, counts: {}, total: 0, statueH: 1, pedH: 0, ped: null, roles: [] };
+  return { W, H, D, grid, pal, counts: {}, total: 0, statueH: 1, statueW: W, statueL: D, pedH: 0, ped: null, roles: [] };
 }
 
 describe('Standort lesen', () => {

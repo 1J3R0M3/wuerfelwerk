@@ -1,6 +1,7 @@
 /* Vorlagen laden: prüfen, übersetzen und einmal probeweise mit allen Optionen durchrechnen */
 
 import { EYES } from '../eyes';
+import { RANGES } from '../settings';
 import type { AnimalDef } from '../types';
 import { buildStatue } from '../voxelize';
 import { compileTemplate, optionCombos } from './compile';
@@ -22,13 +23,13 @@ export function loadTemplate(raw: unknown, builtin = false): LoadResult {
 
   // Jede Kombination der Optionen bei kleinster und größter Kopf- und Statuengröße durchrechnen
   const errors: string[] = [];
-  const base = { animal: def.id, coat: def.defaults.coat, eyes: def.defaults.eyes, scale: 1.2, family: 'concrete' as const, head: 1,
+  const base = { animal: def.id, coat: def.defaults.coat, eyes: def.defaults.eyes, scale: 1.2, width: 1, length: 1, family: 'concrete' as const, head: 1,
     facing: 'N' as const, hollow: false, pedestal: false, pedShape: 'rect' as const, pedSize: 'auto' as const, pedMargin: 0, pedW: 20,
     pedD: 20, pedH: 1, pedMat: 'stone_bricks', seed: 7, swaps: {} };
   for (const opts of optionCombos(def)) {
     const desc = Object.entries(opts).map(([k, val]) => `${k}=${val}`).join(', ') || 'Standard';
     try {
-      for (const head of [0.8, 1.4]) for (const step of [1 / 0.8, 1 / def.maxScale]) def.make({ ...base, opts, head }, step);
+      for (const head of [0.8, 1.4]) for (const step of [1 / (RANGES.scale.min * Math.min(RANGES.width.min, RANGES.length.min)), 1 / def.maxScale]) def.make({ ...base, opts, head }, step);
     } catch (e) {
       errors.push(`Bei ${desc}: ${e instanceof Error ? e.message : String(e)}`);
       if (errors.length >= 5) break;

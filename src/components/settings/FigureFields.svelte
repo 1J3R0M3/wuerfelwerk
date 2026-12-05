@@ -10,6 +10,9 @@
 
   let { R, def }: { R: BuildResult; def: Subject } = $props();
 
+  /** 0.85 → „85 %“ */
+  const pct = (f: number) => `${Math.round(f * 100)} %`;
+
   const animals = $derived(Object.values(library.all).filter(d => d.kind === 'animal').map(d => [d.id, d.name] as Option));
 </script>
 
@@ -33,6 +36,10 @@
   {/each}
 
   <RangeField id="scale" label="Größe" out="{R.statueH} Blöcke hoch" range={scaleRange(def)} bind:value={settings.scale} />
+  <RangeField id="width" label="Breite" out="{R.statueW} Blöcke · {pct(settings.width)}" range={RANGES.width} bind:value={settings.width} />
+  <RangeField id="length" label="Länge" out="{R.statueL} Blöcke · {pct(settings.length)}" range={RANGES.length} bind:value={settings.length} />
+  <p class="hint">Breite (quer) und Länge (von vorne nach hinten) strecken oder stauchen die Figur, die Höhe bleibt.
+    Die Maße gelten für das Tier ohne Sockel.</p>
   <RangeField id="head" label="Kopfgröße" out={headText(settings.head)} range={RANGES.head} bind:value={settings.head} />
 
   <div class="grp">

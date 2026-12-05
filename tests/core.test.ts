@@ -92,6 +92,31 @@ describe('Größe je Tier', () => {
   });
 });
 
+describe('Breite und Länge', () => {
+  const base = { ...buildInput(defaultSettings(cow)), scale: 3, pedestal: false };
+  it('stauchen die Figur, die Höhe bleibt', () => {
+    const R = buildStatue(cow, base), S = buildStatue(cow, { ...base, length: 0.6, width: 0.8 });
+    expect(S.statueH).toBe(R.statueH);
+    expect(S.statueL).toBeLessThan(R.statueL * 0.7);
+    expect(S.statueW).toBeLessThan(R.statueW);
+    expect(S.D).toBe(S.statueL);
+  });
+  it('Maße der Figur passen zur Drehung', () => {
+    const R = buildStatue(cow, { ...base, facing: 'E' });
+    expect([R.W, R.D]).toEqual([R.statueL, R.statueW]);
+  });
+  it('gestauchte Figur hat keine schwebenden Teile', () => {
+    for (const s of sample(20, 3)) {
+      const st = { ...s, width: 0.5, length: 1.5, hollow: false };
+      expect(floatingParts(buildStatue(BUILTIN[s.animal], st))).toBe(0);
+    }
+  });
+  it('gespeicherte Werte werden begrenzt', () => {
+    const s = sanitize({ animal: 'cow', width: 9, length: 0.1 }, BUILTIN);
+    expect([s.width, s.length]).toEqual([1.5, 0.5]);
+  });
+});
+
 describe('schwebende Teile', () => {
   it('lange Hörner bei kleiner Größe: ohne Verbinden schwebt etwas, mit Verbinden nicht', () => {
     const s = { ...buildInput(defaultSettings(cow)), opts: { ...cow.defaults.opts, horns: 'long' }, pedestal: false };

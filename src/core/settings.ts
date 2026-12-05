@@ -22,6 +22,8 @@ export const DEFAULT_MAX_SCALE = 2.8;
 export const RANGES = {
   scale: { min: 0.8, max: DEFAULT_MAX_SCALE, step: 0.1 },
   head: { min: 0.8, max: 1.4, step: 0.05 },
+  width: { min: 0.5, max: 1.5, step: 0.05 },
+  length: { min: 0.5, max: 1.5, step: 0.05 },
   pedMargin: { min: 0, max: 8, step: 1 },
   pedW: { min: 5, max: 64, step: 1 },
   pedD: { min: 5, max: 64, step: 1 },
@@ -48,7 +50,7 @@ export function defaultSettings(def: Subject): Settings {
   const d = subjectDefaults(def);
   return {
     animal: def.id, opts: { ...d.opts }, coat: d.coat, eyes: d.eyes,
-    scale: 1.2, family: 'concrete', head: 1.0, facing: 'N', hollow: false,
+    scale: 1.2, width: 1, length: 1, family: 'concrete', head: 1.0, facing: 'N', hollow: false,
     pedestal: true, pedShape: 'rect', pedSize: 'auto', pedMargin: 1, pedW: 20, pedD: 20, pedH: 1, pedMat: 'stone_bricks',
     seed: 7, slash: true, cut: false, world: true, per: {}, swaps: {},
   };
@@ -147,7 +149,7 @@ export function switchAnimal(s: Settings, a: string, reg: Registry) {
 /** Nur was das Bauwerk verändert, als einfache Kopie (ohne Ansichtsoptionen) */
 export function buildInput(s: Settings): BuildSettings {
   return {
-    animal: s.animal, opts: { ...s.opts }, coat: s.coat, eyes: s.eyes, scale: s.scale, family: s.family, head: s.head,
+    animal: s.animal, opts: { ...s.opts }, coat: s.coat, eyes: s.eyes, scale: s.scale, width: s.width, length: s.length, family: s.family, head: s.head,
     facing: s.facing, hollow: s.hollow, pedestal: s.pedestal, pedShape: s.pedShape, pedSize: s.pedSize,
     pedMargin: s.pedMargin, pedW: s.pedW, pedD: s.pedD, pedH: s.pedH, pedMat: s.pedMat, seed: s.seed, swaps: { ...s.swaps },
   };
