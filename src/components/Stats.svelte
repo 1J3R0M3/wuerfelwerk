@@ -6,7 +6,7 @@
 
   const items = $derived([
     ['Breite (O–W)', R.W], ['Tiefe (N–S)', R.D], ['Höhe', R.H],
-    ['Blöcke', fmt(R.total)], ['Stapel', fmt(materialSummary(R).slots)],
+    ['Blöcke', fmt(R.total)], ['Stacks', fmt(materialSummary(R).slots)],
   ]);
 </script>
 

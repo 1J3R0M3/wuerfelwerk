@@ -2,7 +2,7 @@
   import PixelIcon from './PixelIcon.svelte';
   import BlockSwatch from './BlockSwatch.svelte';
   import { blockInfo, fullId } from '../core/blockinfo';
-  import { boxText, fmt, materialSummary, materialText, shareText, SHULKER_SLOTS, stacks } from '../core/materials';
+  import { boxText, fmt, materialSummary, materialText, shareText, SHULKER_SLOTS, stacks, stackText } from '../core/materials';
   import type { BuildResult } from '../core/types';
   import { copyText } from '../lib/clipboard';
 
@@ -23,7 +23,7 @@
   </div>
   <p class="mat-sum">
     <b>{fmt(m.total)}</b> Blöcke aus <b>{m.items.length}</b> {m.items.length === 1 ? 'Blockart' : 'Blockarten'}
-    · <b>{fmt(m.slots)}</b> Stapel · passt in <b>{boxText(m.boxes)}</b>
+    · <b>{fmt(m.slots)}</b> {m.slots === 1 ? 'Stack' : 'Stacks'} · passt in <b>{boxText(m.boxes)}</b>
   </p>
   <div class="tbl">
     <table class="mat">
@@ -41,7 +41,7 @@
               <span class="bar" aria-hidden="true"><i style:width="{Math.max(2, it.share)}%"></i></span>
               <span class="pct">{shareText(it.share)}</span>
             </td>
-            <!-- auf schmalen Bildschirmen umbrechen als „108 Stapel“ / „+ 7“ -->
+            <!-- auf schmalen Bildschirmen umbrechen als „108 Stacks“ / „+ 7“ -->
             <td class="num">{stacks(it.n).replace(/(\d) /, '$1 ').replace(' + ', ' + ')}</td>
           </tr>
         {/each}
@@ -49,11 +49,11 @@
       <tfoot>
         <tr>
           <td>Gesamt</td><td class="num big">{fmt(m.total)}</td><td></td>
-          <td class="num">{fmt(m.slots)} Stapel</td>
+          <td class="num">{stackText(m.slots)}</td>
         </tr>
       </tfoot>
     </table>
   </div>
-  <p class="hint mat-note">Jede Blockart braucht eigene Stapel zu je 64. Eine Shulkerkiste fasst {SHULKER_SLOTS} Stapel.</p>
+  <p class="hint mat-note">Jede Blockart braucht eigene Stacks zu je 64. Eine Shulkerkiste fasst {SHULKER_SLOTS} Stacks.</p>
   <p class="toast" aria-live="polite">{toast}</p>
 </article>

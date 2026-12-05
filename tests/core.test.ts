@@ -150,15 +150,16 @@ describe('Einstellungen', () => {
   });
 });
 
-it('Stapel', () => {
+it('Stacks', () => {
   expect(stacks(1)).toBe('1 Block');
   expect(stacks(5)).toBe('5 Blöcke');
-  expect(stacks(128)).toBe('2 Stapel');
-  expect(stacks(130)).toBe('2 Stapel + 2');
-  expect(stacks(6919)).toBe('108 Stapel + 7');
+  expect(stacks(64)).toBe('1 Stack');
+  expect(stacks(128)).toBe('2 Stacks');
+  expect(stacks(130)).toBe('2 Stacks + 2');
+  expect(stacks(6919)).toBe('108 Stacks + 7');
 });
 
-it('Materialübersicht zählt Stapel je Blockart', () => {
+it('Materialübersicht zählt Stacks je Blockart', () => {
   const R = buildStatue(cow, buildInput(defaultSettings(cow)));
   const m = materialSummary(R);
   expect(m.total).toBe(R.total);

@@ -4,14 +4,17 @@ import type { BuildResult } from './types';
 /** 14372 → „14.372“ */
 export const fmt = (n: number) => n.toLocaleString('de-DE');
 
-/** 130 → „2 Stapel + 2“, 128 → „2 Stapel“, 5 → „5 Blöcke“ */
+/** 1 → „1 Stack“, 3 → „3 Stacks“ */
+export const stackText = (n: number) => `${fmt(n)} ${n === 1 ? 'Stack' : 'Stacks'}`;
+
+/** 130 → „2 Stacks + 2“, 128 → „2 Stacks“, 5 → „5 Blöcke“ */
 export const stacks = (n: number) => {
   const s = Math.floor(n / 64), r = n % 64;
   if (!s) return r === 1 ? '1 Block' : `${r} Blöcke`;
-  return r ? `${fmt(s)} Stapel + ${r}` : `${fmt(s)} Stapel`;
+  return r ? `${stackText(s)} + ${r}` : stackText(s);
 };
 
-/** Plätze im Inventar: jede Blockart braucht eigene Stapel zu je 64 */
+/** Plätze im Inventar: jede Blockart braucht eigene Stacks zu je 64 */
 export const slots = (n: number) => Math.ceil(n / 64);
 
 /** Eine Shulkerkiste hat 27 Plätze */
@@ -67,7 +70,7 @@ export function materialText(R: BuildResult, title: string): string {
   const m = materialSummary(R);
   return `${title} ${R.W}×${R.D}×${R.H}\n`
     + m.items.map(({ id, n }) => `${fmt(n)}× ${blockInfo(id).de} (${stacks(n)}) – ${fullId(id)}`).join('\n')
-    + `\nGesamt: ${fmt(m.total)} Blöcke, ${fmt(m.slots)} Stapel, ${boxText(m.boxes)}`;
+    + `\nGesamt: ${fmt(m.total)} Blöcke, ${stackText(m.slots)}, ${boxText(m.boxes)}`;
 }
 
 /** Blöcke einer Ebene nach Blockart, meistgebrauchte zuerst */
