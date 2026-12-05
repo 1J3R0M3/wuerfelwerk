@@ -1,14 +1,13 @@
 <script lang="ts">
   import { blockInfo, fullId } from '../core/blockinfo';
-  import { itemCounts, itemTotal, materialText, stacks } from '../core/materials';
+  import { boxText, fmt, materialSummary, materialText, shareText, SHULKER_SLOTS, stacks } from '../core/materials';
   import type { BuildResult } from '../core/types';
   import { copyText } from '../lib/clipboard';
 
   let { R, title }: { R: BuildResult; title: string } = $props();
   let toast = $state('');
 
-  const items = $derived(itemCounts(R));
-  const total = $derived(itemTotal(R));
+  const m = $derived(materialSummary(R));
 
   async function copy() {
     toast = await copyText(materialText(R, title)) ? 'Materialliste kopiert.' : 'Kopieren ging nicht. Bitte die Tabelle markieren.';
@@ -20,21 +19,39 @@
     <h2>Materialliste</h2>
     <button type="button" class="btn" onclick={copy}>Liste kopieren</button>
   </div>
+  <p class="mat-sum">
+    <b>{fmt(m.total)}</b> Blöcke aus <b>{m.items.length}</b> {m.items.length === 1 ? 'Blockart' : 'Blockarten'}
+    · <b>{fmt(m.slots)}</b> Stapel · passt in <b>{boxText(m.boxes)}</b>
+  </p>
   <div class="tbl">
-    <table>
-      <thead><tr><th>Block</th><th>ID</th><th class="num">Anzahl</th><th class="num">Stapel</th></tr></thead>
+    <table class="mat">
+      <thead><tr><th>Block</th><th class="num">Anzahl</th><th class="share">Anteil</th><th class="num">Im Inventar</th></tr></thead>
       <tbody>
-        {#each items as [id, n] (id)}
+        {#each m.items as it (it.id)}
           <tr>
-            <td><span class="blk"><i class="sw" style:background={blockInfo(id).hex}></i>{blockInfo(id).de}</span></td>
-            <td class="id">{fullId(id).replace(/^minecraft:/, '')}</td>
-            <td class="num">{n}</td>
-            <td class="num">{stacks(n)}</td>
+            <td>
+              <span class="blk"><i class="sw" style:background={blockInfo(it.id).hex}></i>
+                <span><span class="nm">{blockInfo(it.id).de}</span><span class="id">{fullId(it.id).replace(/^minecraft:/, '')}</span></span>
+              </span>
+            </td>
+            <td class="num big">{fmt(it.n)}</td>
+            <td class="share">
+              <span class="bar" aria-hidden="true"><i style:width="{Math.max(2, it.share)}%"></i></span>
+              <span class="pct">{shareText(it.share)}</span>
+            </td>
+            <!-- auf schmalen Bildschirmen umbrechen als „108 Stapel“ / „+ 7“ -->
+            <td class="num">{stacks(it.n).replace(/(\d) /, '$1 ').replace(' + ', ' + ')}</td>
           </tr>
         {/each}
       </tbody>
-      <tfoot><tr><td colspan="2">Gesamt</td><td class="num">{total}</td><td class="num">{Math.ceil(total / 64)} Stapel</td></tr></tfoot>
+      <tfoot>
+        <tr>
+          <td>Gesamt</td><td class="num big">{fmt(m.total)}</td><td></td>
+          <td class="num">{fmt(m.slots)} Stapel</td>
+        </tr>
+      </tfoot>
     </table>
   </div>
+  <p class="hint mat-note">Jede Blockart braucht eigene Stapel zu je 64. Eine Shulkerkiste fasst {SHULKER_SLOTS} Stapel.</p>
   <p class="toast" aria-live="polite">{toast}</p>
 </article>

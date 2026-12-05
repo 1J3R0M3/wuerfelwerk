@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildStatue } from '../src/core/voxelize';
 import { buildCommands } from '../src/core/commands';
-import { stacks } from '../src/core/materials';
+import { materialSummary, stacks } from '../src/core/materials';
 import { BUILTIN } from '../src/core/animals';
 import { buildInput, defaultSettings, sanitize, scaleRange, switchAnimal } from '../src/core/settings';
 import type { BuildResult } from '../src/core/types';
@@ -76,7 +76,7 @@ describe('Kuh-Optionen', () => {
 describe('Größe je Tier', () => {
   it('die Kuh wird bei größter Größe mindestens 32 Blöcke hoch, die Katze bleibt bei 2,8', () => {
     expect(scaleRange(cat).max).toBe(2.8);
-    expect(scaleRange(cow).max).toBe(3.3);
+    expect(scaleRange(cow).max).toBe(4);
     const s = { ...buildInput(defaultSettings(cow)), scale: scaleRange(cow).max };
     expect(buildStatue(cow, s).statueH).toBeGreaterThanOrEqual(32);
   });
@@ -151,7 +151,19 @@ describe('Einstellungen', () => {
 });
 
 it('Stapel', () => {
-  expect(stacks(5)).toBe('5');
-  expect(stacks(128)).toBe('2 × 64');
-  expect(stacks(130)).toBe('2 × 64 + 2');
+  expect(stacks(1)).toBe('1 Block');
+  expect(stacks(5)).toBe('5 Blöcke');
+  expect(stacks(128)).toBe('2 Stapel');
+  expect(stacks(130)).toBe('2 Stapel + 2');
+  expect(stacks(6919)).toBe('108 Stapel + 7');
+});
+
+it('Materialübersicht zählt Stapel je Blockart', () => {
+  const R = buildStatue(cow, buildInput(defaultSettings(cow)));
+  const m = materialSummary(R);
+  expect(m.total).toBe(R.total);
+  expect(m.slots).toBe(m.items.reduce((a, i) => a + Math.ceil(i.n / 64), 0));
+  expect(m.slots).toBeGreaterThanOrEqual(Math.ceil(R.total / 64));
+  expect(m.boxes).toBe(Math.ceil(m.slots / 27));
+  expect(m.items.reduce((a, i) => a + i.share, 0)).toBeCloseTo(100);
 });

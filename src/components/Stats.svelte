@@ -1,11 +1,12 @@
 <script lang="ts">
+  import { fmt, materialSummary } from '../core/materials';
   import type { BuildResult } from '../core/types';
 
   let { R }: { R: BuildResult } = $props();
 
   const items = $derived([
     ['Breite (O–W)', R.W], ['Tiefe (N–S)', R.D], ['Höhe', R.H],
-    ['Blöcke', R.total.toLocaleString('de-DE')], ['Stapel', '≈ ' + Math.ceil(R.total / 64)],
+    ['Blöcke', fmt(R.total)], ['Stapel', fmt(materialSummary(R).slots)],
   ]);
 </script>
 

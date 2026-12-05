@@ -6,7 +6,7 @@
   "title": "Kuh",
   "author": "Tierstatue",
   "description": "Stehende, grasende oder liegende Kuh mit Hörnern, Euter, Kuhglocke und sechs Rassen.",
-  "maxScale": 3.3,
+  "maxScale": 4,
   "options": [
     { "key": "pose", "label": "Haltung", "choices": [["stand", "Stehend"], ["graze", "Grasend"], ["lie", "Liegend"]], "default": "stand" },
     { "key": "tail", "label": "Schwanz", "choices": [["hang", "Hängend"], ["side", "Zur Seite"]], "default": "hang" },

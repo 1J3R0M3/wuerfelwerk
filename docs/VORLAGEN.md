@@ -44,7 +44,7 @@ Erlaubt sind `|x| ≤ 16`, `y ≤ 32` und `|z| ≤ 24`.
 | `id` | eindeutiger Name, Kleinbuchstaben, Ziffern, `_` und `-`. `cat` und `cow` sind vergeben. |
 | `name` | Name des Tiers, z. B. in „Schwein schaut nach Norden“ |
 | `title` | Wortanfang der Überschrift: „Schweine“ + „statue“. Standard: `name` |
-| `maxScale` | optional: größter Wert des Reglers „Größe“, 1 bis 4 (Standard 2,8). Kleine Tiere dürfen so genauso hoch werden wie große, die Kuh hat z. B. 3,3. |
+| `maxScale` | optional: größter Wert des Reglers „Größe“, 1 bis 4 (Standard 2,8). Kleine Tiere dürfen so genauso hoch werden wie große, die Kuh hat z. B. 4. |
 | `options` | Knöpfe im Tool, z. B. Haltung oder Ohrenform |
 | `defaults` | Startwerte für Fell (`coat`) und Augenfarbe (`eyes`) |
 | `vars` | Rechenwerte für Formeln |
