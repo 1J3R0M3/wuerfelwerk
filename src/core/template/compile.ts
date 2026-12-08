@@ -11,7 +11,7 @@ export const MAX_EXTENT = { x: 16, y: 32, z: 24 };
 
 export class TemplateError extends Error {}
 
-const matches = (w: When | undefined, opts: Record<string, string>) =>
+export const matches = (w: When | undefined, opts: Record<string, string>) =>
   !w || Object.entries(w).every(([k, v]) => Array.isArray(v) ? v.includes(opts[k]) : opts[k] === v);
 
 const vecFns = (v: [Num, Num, Num]) => v.map(compileNum) as [Compiled, Compiled, Compiled];

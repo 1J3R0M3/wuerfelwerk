@@ -4,6 +4,7 @@
   import type { BuildResult, Option, Subject } from '../../core/types';
   import { chooseAnimal, settings } from '../../lib/state.svelte';
   import { library } from '../../lib/templates.svelte';
+  import { editor, openFrom, openNew, resume } from '../../lib/editor.svelte';
   import { FACING_OPTIONS, TURN_OPTIONS, headText } from '../../lib/summary';
   import Segmented from '../Segmented.svelte';
   import RangeField from '../RangeField.svelte';
@@ -19,6 +20,16 @@
 <div class="grp">
   <div class="lbl">Tier</div>
   <Segmented name="animal" label="Tier" options={animals} value={settings.animal} onchange={chooseAnimal} />
+  <div class="tpl-actions">
+    {#if editor.doc}
+      <button type="button" class="btn small" onclick={resume} title="Werkstatt mit dem gespeicherten Entwurf öffnen">Werkstatt: „{editor.doc.name}“</button>
+    {:else}
+      <button type="button" class="btn small" onclick={openNew}>Eigene Figur bauen</button>
+    {/if}
+    {#if def.kind === 'animal'}
+      <button type="button" class="btn small" onclick={() => openFrom(def)}>{def.builtin ? 'Als Vorlage nehmen' : 'Bearbeiten'}</button>
+    {/if}
+  </div>
   {#if def.kind === 'structure'}
     <p class="hint">Gerade gewählt: Bauwerk <b>{def.name}</b>. Andere Bauwerke findest du im Reiter „Dateien“.</p>
   {:else if def.kind === 'mesh'}

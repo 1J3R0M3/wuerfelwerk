@@ -161,6 +161,8 @@ export interface BuildResult {
   statueL: number;
   pedH: number;
   ped: { w: number; d: number; adjusted: boolean } | null;
+  /** Gitterposition der Modellzelle (0, 0, 0), damit die Werkstatt Formen über die Blöcke legen kann */
+  origin: [x: number, y: number, z: number];
   /** Körperteile: [Name, häufigster Standard-Block], nach Größe sortiert */
   roles: [label: string, defaultId: string][];
 }

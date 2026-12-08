@@ -10,6 +10,47 @@ Ausgangspunkt für ein eigenes.
 Am schnellsten geht es so: Schwein-Vorlage herunterladen, `id` und `name` ändern, Formen anpassen, wieder laden.
 Fehler zeigt das Tool mit der Stelle in der Datei an, z. B. `parts[3].radius: Text fehlt`.
 
+Ohne Texteditor geht es in der **Werkstatt** auf der Seite, siehe unten. Sie schreibt genau dieses Format.
+
+## Werkstatt
+
+Die Werkstatt öffnet sich über **„Eigene Figur bauen“** (leere Startfigur) oder **„Als Vorlage nehmen“** bzw.
+**„Bearbeiten“** (Kopie der gewählten Figur; eigene Figuren werden direkt bearbeitet). Links stehen drei Reiter,
+rechts die 3D-Ansicht mit der Figur.
+
+- **Teile:** Neue Formen mit Kugel, Klotz, Röhre oder Spitze anlegen. Ein Klick wählt ein Teil aus, in der Liste
+  oder in der Ansicht. Darunter stehen Körperteil, Spiegelung, Form, Mitte und Maße. Unter „Details“ findest du
+  flache Unterseite, Neigung, „Nur bei“ (Varianten) und Kennung. Augen und Nase haben eine eigene Liste.
+- **Figur:** Name, Beschreibung, Farben je Körperteil, Muster und Fellvarianten. Unter „Erweitert“ stehen Kennung,
+  Überschrift, größte Größe und Lizenz.
+- **Quelltext:** Die ganze Vorlage als JSON zum direkten Bearbeiten (`Strg+Enter` übernimmt). Alles, was die Reiter
+  nicht anbieten, geht hier: Optionen, Rechenwerte, Unterzonen.
+
+In der Ansicht:
+
+| Tun | Wirkung |
+| --- | --- |
+| Teil ziehen | verschiebt es parallel zum Bildschirm; in „Vorne“, „Seite“ und „Oben“ genau in dieser Ebene |
+| Quadrat ziehen | ändert Größe, Röhrenpunkte oder die Spitze einer Pyramide |
+| `Umschalt` beim Ziehen | nur entlang einer Achse |
+| `Alt` beim Ziehen | feiner (0,01 statt 0,05) |
+| leere Fläche ziehen / mit rechter Maustaste oder `Umschalt` / Mausrad | drehen / verschieben / zoomen |
+| `Pfeiltasten` | ausgewähltes Teil in der Bildebene schubsen (mit `Umschalt` zehnmal so weit) |
+| `1`–`4`, `F`, `B` | 3D/Vorne/Seite/Oben, alles zeigen, Blöcke ↔ Formen |
+| `Strg+Z` / `Strg+Y`, `Strg+D`, `Entf` | rückgängig / wiederholen, verdoppeln, löschen |
+| `Alt+↑` / `Alt+↓` | Teil in der Liste nach oben / unten (oben gewinnt bei Überschneidung) |
+
+**Formen** zeigt die Teile als glatte Körper, **Blöcke** das fertige Raster mit dem gewählten Teil hervorgehoben.
+Die Auswahlfelder über der Ansicht schalten die Varianten der Figur um. Teile, die gerade nicht gelten, erscheinen in
+der Liste blass.
+
+Felder nehmen Zahlen (auch mit Komma) oder Formeln wie `headCy + 1.5*hs`. Beim Ziehen bleiben Formeln erhalten:
+Aus `2.7*hs` wird z. B. `3.1*hs`, aus `neckY - 2` wird `neckY - 1.5`. So passen kopierte Figuren auch nach dem Umbau
+noch zu allen Varianten.
+
+Der Entwurf bleibt im Browser gespeichert, auch beim Schließen. **Übernehmen** legt die Figur in deine Bibliothek,
+**Herunterladen** speichert sie als `.json` zum Teilen.
+
 ## Koordinaten
 
 Die Figur schaut nach **Norden (−z)**. `x` zeigt nach rechts (Osten), `y` nach oben, `z` nach hinten (Süden).

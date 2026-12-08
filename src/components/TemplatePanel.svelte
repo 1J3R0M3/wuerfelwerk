@@ -4,6 +4,7 @@
   import type { Subject } from '../core/types';
   import { downloadTemplate, library } from '../lib/templates.svelte';
   import { addFile, chooseAnimal, fileStatus, removeEntry, settings } from '../lib/state.svelte';
+  import { editor, openFrom, openNew, resume } from '../lib/editor.svelte';
 
   /* Reiter „Dateien“: eigene Tiere (JSON) und Bauwerke laden, wählen, entfernen */
   let { def }: { def: Subject } = $props();
@@ -15,6 +16,22 @@
     if (f) await addFile(f);
   }
 </script>
+
+<div class="grp">
+  <div class="lbl">Werkstatt</div>
+  <p class="hint">Baue eigene Figuren aus Kugeln, Klötzen, Röhren und Spitzen, oder ändere ein vorhandenes Tier.</p>
+  <div class="tpl-actions">
+    {#if editor.doc}
+      <button type="button" class="btn small primary" onclick={resume}>„{editor.doc.name}“ weiterbauen</button>
+    {/if}
+    <button type="button" class="btn small" onclick={openNew}>Neue Figur</button>
+    {#if def.kind === 'animal'}
+      <button type="button" class="btn small" onclick={() => openFrom(def)}
+        title={def.builtin ? 'Mitgelieferte Tiere werden als Kopie geöffnet' : ''}>„{def.name}“ {def.builtin ? 'als Kopie ' : ''}bearbeiten</button>
+    {/if}
+  </div>
+  {#if editor.doc}<p class="hint">Ein neuer Start ersetzt den Entwurf „{editor.doc.name}“.</p>{/if}
+</div>
 
 <div class="grp">
   <p class="hint">

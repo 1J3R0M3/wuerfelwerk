@@ -50,7 +50,7 @@ function manyIds(): BuildResult {
   const counts: Record<string, number> = {};
   let total = 0;
   for (const v of grid) if (v) { counts[pal[v]!] = (counts[pal[v]!] ?? 0) + 1; total++; }
-  return { W, H, D, grid, pal, counts, total, statueH: H, statueW: W, statueL: D, pedH: 0, ped: null, roles: [] };
+  return { W, H, D, grid, pal, counts, total, statueH: H, statueW: W, statueL: D, pedH: 0, ped: null, roles: [], origin: [0, 0, 0] };
 }
 
 describe('Export und wieder einlesen', () => {

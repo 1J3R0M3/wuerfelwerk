@@ -44,9 +44,9 @@ void main() {
   gl_FragColor = vec4(c, 1.0);
 }`;
 
-const rgb01 = (c: [number, number, number, number]) => new Vector3(c[0] / 255, c[1] / 255, c[2] / 255);
+export const rgb01 = (c: [number, number, number, number]) => new Vector3(c[0] / 255, c[1] / 255, c[2] / 255);
 
-function voxelMaterial() {
+export function voxelMaterial() {
   return new ShaderMaterial({
     vertexShader: VERT,
     fragmentShader: FRAG,
@@ -54,7 +54,7 @@ function voxelMaterial() {
   });
 }
 
-function geometry(m: MeshData) {
+export function geometry(m: MeshData) {
   const g = new BufferGeometry();
   g.setAttribute('position', new BufferAttribute(m.pos, 3));
   g.setAttribute('aCol', new BufferAttribute(m.col, 3, true));

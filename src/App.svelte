@@ -11,6 +11,8 @@
   import Commands from './components/Commands.svelte';
   import ExportCard from './components/ExportCard.svelte';
   import PixelIcon from './components/PixelIcon.svelte';
+  import Editor from './components/editor/Editor.svelte';
+  import { editor } from './lib/editor.svelte';
 
   const DIR = { N: 'Norden', E: 'Osten', S: 'Süden', W: 'Westen' } as const;
   const TURN = { N: 'in Originalausrichtung', E: 'um 90° nach rechts gedreht', S: 'um 180° gedreht', W: 'um 90° nach links gedreht' } as const;
@@ -63,8 +65,11 @@
   }
 </script>
 
-<svelte:window ondragover={over} ondragleave={e => { if (!e.relatedTarget) dragging = false; }} ondrop={drop} />
+<svelte:window ondragover={e => { if (!editor.open) over(e); }} ondragleave={e => { if (!e.relatedTarget) dragging = false; }} ondrop={e => { if (!editor.open) drop(e); }} />
 
+{#if editor.open && editor.doc}
+  <Editor />
+{:else}
 <div class="wrap" class:dropping={dragging}>
   <header class="top">
     <div class="brand">
@@ -109,3 +114,4 @@
     <div class="drop-hint" aria-hidden="true">Datei hier loslassen</div>
   {/if}
 </div>
+{/if}

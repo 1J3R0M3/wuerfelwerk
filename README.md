@@ -72,6 +72,7 @@ src/
   templates/     mitgelieferte Tiere als JSON-Vorlagen (Katze, Kuh)
   core/          reine Logik ohne Oberfläche, gut testbar
     template/      Vorlagenformat, Formel-Parser, Prüfung, Übersetzung
+    editor/        Werkstatt: Vorlage bearbeiten, Anfasser, Rückgängig
     import/        .schem, .litematic, .nbt und .vox einlesen
     mesh/          3D-Modelle (.stl, .obj) einlesen und in Blöcke umrechnen
     nbt.ts         NBT lesen und schreiben
@@ -85,7 +86,7 @@ src/
     materials.ts   Materialliste
     settings.ts    Standardwerte, Prüfen gespeicherter Werte
   worker/        Web Worker für die Rasterberechnung (handler.ts ist der testbare Kern)
-  render/        Zeichnen: 3D mit Three.js (scene3d.ts, Netze in mesh.ts), Canvas-Ersatz (iso.ts), Ebenenplan
+  render/        Zeichnen: 3D mit Three.js (scene3d.ts, Netze in mesh.ts, Werkstatt in editor3d.ts), Canvas-Ersatz (iso.ts), Ebenenplan
   components/    Svelte-Oberfläche
   lib/           gemeinsamer Zustand, Worker-Anbindung, Vorlagen-Bibliothek, Zwischenablage
 tests/           Vitest
@@ -116,6 +117,10 @@ Die Dateien tragen die Datenversion von Minecraft 1.20.1, importierte Bauwerke b
 Neuere Minecraft-Versionen rechnen Blocknamen bei Bedarf selbst um.
 
 ## Eigene Tiere
+
+Eigene Figuren baut man direkt auf der Seite in der **Werkstatt** (Knopf „Eigene Figur bauen“ oder „Als Vorlage nehmen“):
+Formen in die 3D-Ansicht setzen, ziehen, an den Anfassern vergrößern, Farben und Varianten einstellen, dann „Übernehmen“.
+Wie das geht, steht in [docs/VORLAGEN.md](docs/VORLAGEN.md#werkstatt).
 
 Jedes Tier ist eine JSON-Vorlage. Im Tool lädt man sie im Reiter „Dateien“ oder zieht die Datei auf die Seite.
 Das Format ist in [docs/VORLAGEN.md](docs/VORLAGEN.md) beschrieben, ein Beispiel liegt in

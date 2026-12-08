@@ -349,5 +349,6 @@ function finish(fig: Figure, st: BuildSettings): BuildResult {
   // je Körperteil: Name und sein häufigster Standard-Block
   const roleList = Object.entries(roles).sort((a, b) => b[1].n - a[1].n)
     .map(([label, r]) => [label, Object.entries(r.ids).sort((a, b) => b[1] - a[1])[0][0]] as [string, string]);
-  return { W, H, D, grid, pal, counts, total: out.length, statueH, statueW, statueL, pedH, ped, roles: roleList };
+  const [ox, oz] = rot(0, 0);
+  return { W, H, D, grid, pal, counts, total: out.length, statueH, statueW, statueL, pedH, ped, roles: roleList, origin: [ox - mx, 0 - my, oz - mz] };
 }
