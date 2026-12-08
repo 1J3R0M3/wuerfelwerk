@@ -1,25 +1,30 @@
 /*
  * Bibliothek: mitgelieferte Tiere, selbst geladene Vorlagen (JSON), importierte Bauwerke
- * (.schem, .litematic, .nbt, .vox) und 3D-Modelle (.stl, .obj). Alles bleibt im Browser gespeichert.
+ * (.schem, .litematic, .nbt, .vox), 3D-Modelle (.stl, .obj, .3mf, ZIP) und eigene Bauwerke aus dem Editor.
+ * Alles bleibt im Browser gespeichert: Dateien in IndexedDB, der Rest in localStorage.
  */
 
 import { BUILTIN } from '../core/animals';
 import { importStructure } from '../core/import';
-import { MESH_EXTENSIONS, MeshError, parseMesh } from '../core/mesh';
+import { MESH_EXTENSIONS, MeshError, parseModelFile, type Progress } from '../core/mesh';
 import { loadTemplate } from '../core/template';
 import type { AnimalDef, MeshDef, StructureDef, Subject } from '../core/types';
+import { isZip } from '../core/zip';
 import { download } from './download';
+import { idbAll, idbAvailable, idbDelete, idbPut } from './idb';
 
 const STORE = 'tierstatue-vorlagen';
+/* früher: Dateien als Base64 in localStorage. Wird beim Start nach IndexedDB umgezogen. */
 const STORE_IMPORTS = 'tierstatue-importe';
 const STORE_MESHES = 'tierstatue-modelle';
+const STORE_OWN = 'tierstatue-eigenbau';
 /** größte Vorlagendatei */
 export const MAX_FILE = 256 * 1024;
 /** größte Bauwerk-Datei */
-export const MAX_IMPORT = 16 * 1024 * 1024;
-/** größte 3D-Modell-Datei: STL-Dateien aus Scans sind oft groß */
-export const MAX_MESH = 64 * 1024 * 1024;
-/** Bauwerke und 3D-Modelle bis zu dieser Größe werden im Browser gemerkt */
+export const MAX_IMPORT = 64 * 1024 * 1024;
+/** größte 3D-Modell-Datei: 3MF von MakerWorld und STL aus Scans sind oft sehr groß */
+export const MAX_MESH = 500 * 1024 * 1024;
+/** ohne IndexedDB werden Dateien bis zu dieser Größe in localStorage gemerkt */
 const MAX_REMEMBER = 2 * 1024 * 1024;
 
 function restoreTemplates(): AnimalDef[] {
@@ -35,9 +40,33 @@ function restoreTemplates(): AnimalDef[] {
   }
 }
 
+/** Eigenes Bauwerk: startet leer, die Blöcke stehen als Änderungen des Pinsels (brush.svelte.ts) */
+function ownBuild(id: string, name: string): StructureDef {
+  return {
+    kind: 'structure', id, name, format: 'own', fileName: name, bytes: new Uint8Array(),
+    W: 1, H: 1, D: 1, palette: [''], data: new Uint16Array(1), blockCount: 0, warnings: [],
+  };
+}
+function restoreOwn(): StructureDef[] {
+  try {
+    const list: unknown = JSON.parse(localStorage.getItem(STORE_OWN) || '[]');
+    if (!Array.isArray(list)) return [];
+    return list.flatMap(e => e && typeof e.id === 'string' && /^eigen-[a-z0-9]+$/.test(e.id) && typeof e.name === 'string'
+      ? [ownBuild(e.id, e.name.slice(0, 60) || 'Mein Bauwerk')] : []);
+  } catch {
+    return [];
+  }
+}
+
 let custom = $state.raw<AnimalDef[]>(restoreTemplates());
-let structures = $state.raw<StructureDef[]>([]);
+let structures = $state.raw<StructureDef[]>(restoreOwn());
 let meshes = $state.raw<MeshDef[]>([]);
+let useIdb = false;
+
+const isOwn = (d: StructureDef) => d.format === 'own';
+function persistOwn() {
+  try { localStorage.setItem(STORE_OWN, JSON.stringify(structures.filter(isOwn).map(d => ({ id: d.id, name: d.name })))); } catch { /* voll */ }
+}
 
 function persist() {
   try { localStorage.setItem(STORE, JSON.stringify(custom.map(d => d.source))); } catch { /* Speicher voll oder gesperrt */ }
@@ -59,7 +88,7 @@ function fileId(b: Uint8Array, prefix = 'bau-') {
   return prefix + (h >>> 0).toString(16).padStart(8, '0');
 }
 
-/** Originaldateien speichern; true, wenn alles gespeichert werden konnte */
+/** Ohne IndexedDB: Originaldateien als Base64 in localStorage; true, wenn alles gespeichert werden konnte */
 function persistFiles(key: string, list: { fileName: string; bytes: Uint8Array }[]): boolean {
   const keep = list.filter(s => s.bytes.length <= MAX_REMEMBER);
   try {
@@ -69,8 +98,17 @@ function persistFiles(key: string, list: { fileName: string; bytes: Uint8Array }
     return false;
   }
 }
-const persistImports = () => persistFiles(STORE_IMPORTS, structures);
-const persistMeshes = () => persistFiles(STORE_MESHES, meshes);
+
+/** Eine Datei merken; true, wenn es geklappt hat */
+async function remember(kind: 'structure' | 'mesh', d: StructureDef | MeshDef): Promise<boolean> {
+  if (useIdb && await idbPut({ id: d.id, kind, fileName: d.fileName, bytes: d.bytes })) return true;
+  return kind === 'mesh' ? persistFiles(STORE_MESHES, meshes) : persistFiles(STORE_IMPORTS, structures.filter(s => !isOwn(s)));
+}
+function drop(kind: 'structure' | 'mesh', id: string) {
+  if (useIdb) void idbDelete(id);
+  else if (kind === 'mesh') persistFiles(STORE_MESHES, meshes);
+  else persistFiles(STORE_IMPORTS, structures.filter(s => !isOwn(s)));
+}
 
 async function toStructure(bytes: Uint8Array, fileName: string): Promise<{ ok: true; def: StructureDef } | { ok: false; errors: string[] }> {
   const r = await importStructure(bytes, fileName);
@@ -80,9 +118,9 @@ async function toStructure(bytes: Uint8Array, fileName: string): Promise<{ ok: t
 
 type MeshResult = { ok: true; def: MeshDef } | { ok: false; errors: string[] };
 
-function toMesh(bytes: Uint8Array, fileName: string): MeshResult | null {
+async function toMesh(bytes: Uint8Array, fileName: string, progress?: Progress): Promise<MeshResult | null> {
   try {
-    const m = parseMesh(bytes, fileName);
+    const m = await parseModelFile(bytes, fileName, progress);
     if (!m) return null;
     const name = fileName.replace(/^.*[\\/]/, '').replace(/\.[^.]+$/, '').trim().slice(0, 60) || '3D-Modell';
     return { ok: true, def: { ...m, kind: 'mesh', id: fileId(bytes, 'modell-'), name, fileName, bytes } };
@@ -92,7 +130,7 @@ function toMesh(bytes: Uint8Array, fileName: string): MeshResult | null {
   }
 }
 
-const isMeshName = (name: string) => MESH_EXTENSIONS.some(e => name.toLowerCase().endsWith(e));
+const isMeshName = (name: string) => [...MESH_EXTENSIONS, '.zip'].some(e => name.toLowerCase().endsWith(e));
 
 function storedFiles(key: string): { fileName: string; bytes: Uint8Array }[] {
   const list: unknown = JSON.parse(localStorage.getItem(key) || '[]');
@@ -100,22 +138,36 @@ function storedFiles(key: string): { fileName: string; bytes: Uint8Array }[] {
   return list.flatMap(e => e && typeof e.fileName === 'string' && typeof e.data === 'string' ? [{ fileName: e.fileName, bytes: fromB64(e.data) }] : []);
 }
 
-/** Beim Start: gespeicherte Bauwerke und 3D-Modelle wieder einlesen */
+/** Beim Start: gespeicherte Bauwerke und 3D-Modelle wieder einlesen, alte Einträge aus localStorage umziehen */
 export async function restoreImports() {
+  useIdb = await idbAvailable();
+  const files: { id?: string; kind: 'structure' | 'mesh'; fileName: string; bytes: Uint8Array }[] = [];
+  if (useIdb) files.push(...await idbAll());
+  let legacy = 0;
   try {
-    const out: StructureDef[] = [];
-    for (const e of storedFiles(STORE_IMPORTS)) {
-      const r = await toStructure(e.bytes, e.fileName);
-      if (r.ok) out.push(r.def);
-    }
-    structures = out;
-  } catch { /* defekter Speicher: ohne Importe starten */ }
-  try {
-    meshes = storedFiles(STORE_MESHES).flatMap(e => {
-      const r = toMesh(e.bytes, e.fileName);
-      return r?.ok ? [r.def] : [];
-    });
-  } catch { /* ebenso */ }
+    for (const e of storedFiles(STORE_IMPORTS)) { files.push({ kind: 'structure', ...e }); legacy++; }
+    for (const e of storedFiles(STORE_MESHES)) { files.push({ kind: 'mesh', ...e }); legacy++; }
+  } catch { /* defekter Speicher */ }
+  const own = structures.filter(isOwn), out: StructureDef[] = [], models: MeshDef[] = [];
+  for (const f of files) {
+    try {
+      if (f.kind === 'structure') {
+        const r = await toStructure(f.bytes, f.fileName);
+        if (r.ok && !out.some(d => d.id === r.def.id)) out.push(r.def);
+      } else {
+        const r = await toMesh(f.bytes, f.fileName);
+        if (r?.ok && !models.some(d => d.id === r.def.id)) models.push(r.def);
+      }
+    } catch { /* einzelne kaputte Datei überspringen */ }
+  }
+  structures = [...own, ...out];
+  meshes = models;
+  if (useIdb && legacy) {
+    let moved = true;
+    for (const d of out) moved = await idbPut({ id: d.id, kind: 'structure', fileName: d.fileName, bytes: d.bytes }) && moved;
+    for (const d of models) moved = await idbPut({ id: d.id, kind: 'mesh', fileName: d.fileName, bytes: d.bytes }) && moved;
+    if (moved) try { localStorage.removeItem(STORE_IMPORTS); localStorage.removeItem(STORE_MESHES); } catch { /* egal */ }
+  }
 }
 
 export type AddResult = { ok: true; def: Subject; replaced: boolean; notes: string[] } | { ok: false; errors: string[] };
@@ -150,8 +202,29 @@ export const library = {
   },
   remove(id: string) {
     if (custom.some(d => d.id === id)) { custom = custom.filter(d => d.id !== id); persist(); }
-    if (structures.some(d => d.id === id)) { structures = structures.filter(d => d.id !== id); persistImports(); }
-    if (meshes.some(d => d.id === id)) { meshes = meshes.filter(d => d.id !== id); persistMeshes(); }
+    const s = structures.find(d => d.id === id);
+    if (s) {
+      structures = structures.filter(d => d.id !== id);
+      if (isOwn(s)) persistOwn(); else drop('structure', id);
+    }
+    if (meshes.some(d => d.id === id)) { meshes = meshes.filter(d => d.id !== id); drop('mesh', id); }
+  },
+  /** Neues, leeres eigenes Bauwerk */
+  newBuild(name = 'Mein Bauwerk'): StructureDef {
+    const taken = new Set(structures.map(d => d.name));
+    let n = name, k = 1;
+    while (taken.has(n)) n = `${name} ${++k}`;
+    const d = ownBuild('eigen-' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36), n);
+    structures = [...structures, d];
+    persistOwn();
+    return d;
+  },
+  /** Eigenes Bauwerk umbenennen */
+  rename(id: string, name: string) {
+    const clean = name.trim().slice(0, 60);
+    if (!clean) return;
+    structures = structures.map(d => d.id === id && isOwn(d) ? { ...d, name: clean, fileName: clean } : d);
+    persistOwn();
   },
 };
 
@@ -163,9 +236,10 @@ const isJsonFile = (file: File, head: Uint8Array) => {
 
 const tooBig = (max: number) => ({ ok: false as const, errors: [`Die Datei ist zu groß (höchstens ${max / 1024 / 1024} MB).`] });
 
-/** Datei lesen: JSON-Vorlage, Bauwerk oder 3D-Modell */
-export async function readFile(file: File): Promise<AddResult> {
+/** Datei lesen: JSON-Vorlage, Bauwerk oder 3D-Modell. progress meldet die Schritte für die Ladeanzeige. */
+export async function readFile(file: File, progress: Progress = () => {}): Promise<AddResult> {
   if (file.size > MAX_MESH) return tooBig(MAX_MESH);
+  progress('liest die Datei');
   const bytes = new Uint8Array(await file.arrayBuffer());
   if (isJsonFile(file, bytes.subarray(0, 16))) {
     if (file.size > MAX_FILE) return { ok: false, errors: [`Vorlagendateien dürfen höchstens ${MAX_FILE / 1024} KB groß sein.`] };
@@ -179,13 +253,14 @@ export async function readFile(file: File): Promise<AddResult> {
   }
   // 3D-Modell: an der Endung erkannt, oder am Inhalt, wenn die Endung fehlt
   const known = /\.(schem|litematic|nbt|vox|schematic)$/i.test(file.name);
-  const m = isMeshName(file.name) || !known ? toMesh(bytes, file.name) : null;
+  const m = isMeshName(file.name) || isZip(bytes) || !known ? await toMesh(bytes, file.name, progress) : null;
   if (m) {
     if (!m.ok) return m;
+    progress('speichert das Modell im Browser');
     const replaced = meshes.some(d => d.id === m.def.id);
     meshes = [...meshes.filter(d => d.id !== m.def.id), m.def];
     const notes = [...m.def.warnings];
-    if (!persistMeshes()) notes.push('Das Modell ist zu groß, um es im Browser zu merken. Nach dem Neuladen der Seite musst du es neu laden.');
+    if (!await remember('mesh', m.def)) notes.push('Das Modell ließ sich nicht im Browser speichern. Nach dem Neuladen der Seite musst du es neu laden.');
     return { ok: true, def: m.def, replaced, notes };
   }
   if (file.size > MAX_IMPORT) return tooBig(MAX_IMPORT);
@@ -194,7 +269,7 @@ export async function readFile(file: File): Promise<AddResult> {
   const replaced = structures.some(d => d.id === r.def.id);
   structures = [...structures.filter(d => d.id !== r.def.id), r.def];
   const notes = [...r.def.warnings];
-  if (!persistImports()) notes.push('Das Bauwerk ist zu groß, um es im Browser zu merken. Nach dem Neuladen der Seite musst du es neu importieren.');
+  if (!await remember('structure', r.def)) notes.push('Das Bauwerk ließ sich nicht im Browser speichern. Nach dem Neuladen der Seite musst du es neu importieren.');
   return { ok: true, def: r.def, replaced, notes };
 }
 

@@ -74,7 +74,7 @@
     r: side && !editor.panelClosed ? panelW + 20 : 20,
   });
 
-  const kind = $derived(subj ? (subj.kind === 'mesh' ? '3D-Modell' : subj.kind === 'structure' ? 'Bauwerk' : 'Tier') : editor.editing ? 'eigene Figur' : 'neue Figur');
+  const kind = $derived(subj ? (subj.kind === 'mesh' ? '3D-Modell' : subj.kind === 'structure' ? (subj.format === 'own' ? 'eigenes Bauwerk' : 'Bauwerk') : 'Tier') : editor.editing ? 'eigene Figur' : 'neue Figur');
   const name = $derived(subj?.name ?? t?.name ?? '');
 </script>
 

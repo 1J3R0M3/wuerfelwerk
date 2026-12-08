@@ -2,9 +2,9 @@
   /* Bereich „Figur“: was gebaut wird, Haltung, Größe, Ausrichtung */
   import { RANGES, scaleRange, subjectOptions } from '../../core/settings';
   import type { BuildResult, Option, Subject } from '../../core/types';
-  import { addFile, chooseAnimal, fileStatus, settings } from '../../lib/state.svelte';
+  import { chooseAnimal, fileStatus, settings } from '../../lib/state.svelte';
   import { library } from '../../lib/templates.svelte';
-  import { editor, openFrom, openNew, openSubject, resume } from '../../lib/editor.svelte';
+  import { editor, loadFile, newBuild, openFrom, openSubject, resume } from '../../lib/editor.svelte';
   import PixelIcon from '../PixelIcon.svelte';
   import { FACING_OPTIONS, TURN_OPTIONS, headText } from '../../lib/summary';
   import Segmented from '../Segmented.svelte';
@@ -17,32 +17,30 @@
 
   const animals = $derived(Object.values(library.all).filter(d => d.kind === 'animal').map(d => [d.id, d.name] as Option));
 
-  // 3D-Modell laden: eigener, gut sichtbarer Weg; Rückmeldung gleich darunter
+  // 3D-Modell laden: eigener, gut sichtbarer Weg. Die Ladeanzeige liegt über der Seite, danach öffnet der Editor.
   let meshInput: HTMLInputElement;
-  let loading = $state(false);
   async function pickedMesh() {
     const f = meshInput.files?.[0];
     meshInput.value = '';
-    if (!f) return;
-    loading = true;
-    await addFile(f);
-    loading = false;
+    if (f) await loadFile(f);
   }
 </script>
 
 <div class="start-row">
-  <button type="button" class="start-card" onclick={() => (editor.doc ? resume() : openNew())}>
+  <button type="button" class="start-card" onclick={newBuild}>
     <PixelIcon name="bricks" size={28} />
-    <span><b>{editor.doc ? `„${editor.doc.name}“ weiterbauen` : 'Eigene Figur bauen'}</b>
-      <small>{editor.doc ? 'Entwurf im Editor öffnen' : 'aus Kugeln, Klötzen und Röhren'}</small></span>
+    <span><b>Neues Bauwerk</b><small>Block für Block bauen, mit Quader, Kugel und Linie</small></span>
   </button>
-  <button type="button" class="start-card" onclick={() => meshInput.click()} disabled={loading}>
+  <button type="button" class="start-card" onclick={() => meshInput.click()} disabled={fileStatus.busy}>
     <PixelIcon name="grass" size={28} />
-    <span><b>{loading ? 'Wird geladen …' : '3D-Modell laden'}</b><small>.stl oder .obj, z. B. aus dem 3D-Druck</small></span>
+    <span><b>{fileStatus.busy ? 'Wird geladen …' : '3D-Modell laden'}</b><small>.stl, .3mf, .obj oder ZIP, z. B. von MakerWorld</small></span>
   </button>
-  <input type="file" accept=".stl,.obj" hidden bind:this={meshInput} onchange={pickedMesh}>
+  <input type="file" accept=".stl,.obj,.3mf,.zip" hidden bind:this={meshInput} onchange={pickedMesh}>
 </div>
-{#if fileStatus.message && (loading || fileStatus.errors.length || def.kind === 'mesh')}
+{#if editor.doc}
+  <p class="hint">Tier-Vorlage in Arbeit: <button type="button" class="linkish inline" onclick={resume}>„{editor.doc.name}“ weiterbauen</button></p>
+{/if}
+{#if fileStatus.message && !fileStatus.alert && def.kind === 'mesh'}
   <div class="tpl-msg" class:bad={fileStatus.errors.length} role="status">
     <p>{fileStatus.message}</p>
     {#if fileStatus.errors.length}<ul>{#each fileStatus.errors as e (e)}<li>{e}</li>{/each}</ul>{/if}

@@ -32,29 +32,36 @@ Nicht übernommen werden Inhalte von Kisten und Schildern sowie Tiere und andere
 - höchstens 1024 Blöcke je Seite und 400.000 Blöcke insgesamt, damit die Vorschau flüssig bleibt.
 - Die Vorschau zeigt alle Blöcke als ganze Würfel. Farben unbekannter Blöcke werden aus dem Namen geschätzt.
 - In der Materialliste zählen Türen, Betten und hohe Pflanzen einmal, obwohl sie zwei Blöcke belegen.
-- Bauwerke bis 2 MB Dateigröße bleiben im Browser gespeichert. Größere muss man nach dem Neuladen der Seite erneut importieren.
+- Bauwerke bis 64 MB. Geladene Dateien bleiben im Browser gespeichert (IndexedDB); ältere Browser ohne IndexedDB
+  behalten nur Dateien bis 2 MB.
 
-## 3D-Modelle (.stl, .obj)
+## 3D-Modelle (.stl, .obj, .3mf, ZIP)
 
-Figuren aus dem 3D-Druck (Printables, Thingiverse, …) oder aus Blender werden in Blöcke umgerechnet. Anders als
+Figuren aus dem 3D-Druck (MakerWorld, Printables, Thingiverse, …) oder aus Blender werden in Blöcke umgerechnet.
+Nach dem Laden öffnet sich das Modell gleich im Editor, wo man einzelne Blöcke nachbessern kann. Anders als
 Bauwerke haben sie keine feste Größe: die **Höhe in Blöcken** (4 bis 128) stellt man im Reiter „Figur“ ein, dazu
 Breite, Länge und Drehung.
 
 | Format | Hinweise |
 | --- | --- |
-| `.stl` | binär und als Text, bis 64 MB und 2 Millionen Dreiecke |
+| `.stl` | binär und als Text |
 | `.obj` | nur die Form (`v` und `f`), Farben und Texturen werden ignoriert |
+| `.3mf` | aus Bambu Studio, PrusaSlicer, Orca, Cura usw.: alle Objekte und Teile mit ihrer Lage. Farben kommen aus den Materialien, aus den Filamenten (Extruder je Objekt oder Teil) und aus aufgemalten Farben (`paint_color`). Modifier-Teile werden übersprungen. |
+| `.zip` | z. B. der Download von MakerWorld: alle `.stl`, `.obj` und `.3mf` darin werden zu einer Figur, jede Datei als eigenes Teil |
+
+Dateien bis 500 MB und 4 Millionen Dreiecke. ZIP-Archive mit Passwort lassen sich nicht öffnen.
 
 - **Oben ist:** STL-Dateien für den 3D-Druck haben meist z oben, OBJ-Dateien aus Blender und Spielen y oben.
   Das Tool wählt das passend vor. Liegt die Figur auf der Seite, hilft eine andere Achse.
 - **Dünne Teile:** „Erhalten“ baut auch Teile, die dünner als ein Block sind (Schwänze, Ohren, Schwerter). Die Figur
   wird dafür etwas fülliger. „Weglassen“ hält sich genauer an die Form.
-- **Block:** STL hat keine Farben. Die Figur besteht aus Glattem Stein, im Reiter „Aussehen“ unter
-  „Blöcke selbst wählen“ lässt sich jeder andere Block nehmen.
+- **Blöcke:** STL hat keine Farben, die Figur besteht dann aus Glattem Stein. Bei `.3mf` bekommt jede Farbe den
+  ähnlichsten Block aus Beton, Wolle oder Keramik (umschaltbar), höchstens 24 Farben oder Teile. Unter
+  „Blöcke selbst wählen“ lässt sich jede Farbe bzw. jedes Teil durch einen anderen Block ersetzen.
 - **Löcher im Modell** sind kein Problem: Das Tool füllt eingeschlossene Bereiche trotzdem. Mehrere Körper, die sich
   überlappen, werden zusammengefügt. Echte Hohlräume (z. B. das Innere einer Vase) bleiben hohl, wenn das Modell
   geschlossen ist.
-- höchstens 256 Blöcke Breite und Länge und 500.000 Blöcke insgesamt. Modelle bis 2 MB bleiben im Browser gespeichert.
+- höchstens 256 Blöcke Breite und Länge und 500.000 Blöcke insgesamt. Geladene Modelle bleiben im Browser gespeichert.
 
 ## Lizenzen
 

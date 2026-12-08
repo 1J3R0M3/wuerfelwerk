@@ -2,10 +2,10 @@
 
 import type { Compound, NbtValue } from '../nbt';
 
-export type ImportFormat = 'schem' | 'litematic' | 'nbt' | 'vox';
+export type ImportFormat = 'schem' | 'litematic' | 'nbt' | 'vox' | 'own';
 
 export const FORMAT_LABEL: Record<ImportFormat, string> = {
-  schem: 'WorldEdit (.schem)', litematic: 'Litematica (.litematic)', nbt: 'Strukturblock (.nbt)', vox: 'MagicaVoxel (.vox)',
+  schem: 'WorldEdit (.schem)', litematic: 'Litematica (.litematic)', nbt: 'Strukturblock (.nbt)', vox: 'MagicaVoxel (.vox)', own: 'Eigenbau',
 };
 
 /** Ergebnis eines Imports: Blockraster in Minecraft-Koordinaten (x Osten, y oben, z Süden) */

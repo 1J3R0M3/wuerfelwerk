@@ -1,0 +1,50 @@
+/*
+ * Dateien im Browser speichern (IndexedDB). Anders als localStorage fasst das auch 3D-Modelle mit vielen MB.
+ * Ohne IndexedDB (sehr alte Browser, manche private Fenster) geben alle Funktionen still auf.
+ */
+
+export interface StoredFile {
+  /** id des Bauwerks oder Modells */
+  id: string;
+  kind: 'structure' | 'mesh';
+  fileName: string;
+  bytes: Uint8Array;
+}
+
+const DB = 'wuerfelwerk', STORE = 'dateien';
+let db: Promise<IDBDatabase | null> | null = null;
+
+function open(): Promise<IDBDatabase | null> {
+  if (db) return db;
+  return db = new Promise(resolve => {
+    try {
+      if (typeof indexedDB === 'undefined') return resolve(null);
+      const req = indexedDB.open(DB, 1);
+      req.onupgradeneeded = () => { req.result.createObjectStore(STORE, { keyPath: 'id' }); };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => resolve(null);
+      req.onblocked = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+function run<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>): Promise<T | null> {
+  return open().then(d => new Promise(resolve => {
+    if (!d) return resolve(null);
+    try {
+      const tx = d.transaction(STORE, mode), req = fn(tx.objectStore(STORE));
+      tx.oncomplete = () => resolve(req.result);
+      tx.onerror = tx.onabort = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  }));
+}
+
+export const idbAvailable = () => open().then(d => !!d);
+export const idbAll = () => run<StoredFile[]>('readonly', s => s.getAll()).then(r => r ?? []);
+/** true, wenn gespeichert */
+export const idbPut = (f: StoredFile) => run('readwrite', s => s.put({ ...f, bytes: f.bytes.slice() })).then(r => r !== null);
+export const idbDelete = (id: string) => run('readwrite', s => s.delete(id)).then(() => undefined);

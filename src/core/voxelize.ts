@@ -4,7 +4,7 @@ import { isBlock, type ColorName } from './blocks';
 import { baseId, blockInfo } from './blockinfo';
 import { rotateState } from './blockstate';
 import { frac, noise3 } from './noise';
-import { MESH_BLOCK, MESH_ROLE, voxelizeMesh, type MeshUp } from './mesh';
+import { meshGroupBlock, voxelizeMesh, type MeshUp } from './mesh';
 import type { AnimalDef, BuildResult, BuildSettings, Coat, MeshDef, Model, Spot, StructureDef, Subject, Zone } from './types';
 
 interface Voxel { zone: Zone; t?: number; x: number; y: number; z: number; i: number; j: number; k: number; inner?: boolean }
@@ -109,6 +109,8 @@ type Roles = Record<string, { n: number; ids: Record<string, number> }>;
 interface Figure { cells: Cell[]; roles: Roles; minI: number; maxI: number; minK: number; maxK: number; maxJ: number }
 
 function bounds(cells: Cell[]) {
+  // leeres Bauwerk (eigener Bau, noch ohne Blöcke): eine leere Zelle
+  if (!cells.length) return { minI: 0, maxI: 0, minK: 0, maxK: 0, maxJ: -1 };
   let minI = 1e9, maxI = -1e9, minK = 1e9, maxK = -1e9, maxJ = 0;
   for (const [i, j, k] of cells) {
     if (i < minI) minI = i;
@@ -129,15 +131,22 @@ export function buildStatue(A: Subject, st: BuildSettings, opts: BuildOptions = 
 /** 3D-Modell: in der gewählten Höhe in Blöcke umrechnen, alles aus einem Block */
 function meshFigure(M: MeshDef, st: BuildSettings): Figure {
   const up: MeshUp = st.opts.up === 'y' || st.opts.up === 'x' || st.opts.up === 'z' ? st.opts.up : M.up;
-  const v = voxelizeMesh(M.positions, { up, height: st.meshH, width: st.width, length: st.length, thin: st.opts.thin !== 'drop' });
-  const swap = st.swaps[MESH_ROLE], id = isBlock(swap) ? swap : MESH_BLOCK;
-  const cells: Cell[] = [];
+  const v = voxelizeMesh(M.positions, { up, height: st.meshH, width: st.width, length: st.length, thin: st.opts.thin !== 'drop', tri: M.tri });
+  // je Teil bzw. Farbe ein Block, „Blöcke selbst wählen“ kann ihn tauschen
+  const base = M.groups.map(g => meshGroupBlock(g, st.family));
+  const ids = M.groups.map((g, i) => { const swap = st.swaps[g.name]; return isBlock(swap) ? swap : base[i]; });
+  const cells: Cell[] = [], roles: Roles = {};
   // leere Ebenen unten weglassen (z. B. eine Kugel berührt den Boden nur mit einem Punkt)
   let lowest = v.H;
   for (let p = 0; p < v.solid.length && lowest === v.H; p++) if (v.solid[p]) lowest = Math.floor(p / (v.W * v.D));
-  for (let j = lowest; j < v.H; j++) for (let k = 0; k < v.D; k++) for (let i = 0; i < v.W; i++)
-    if (v.solid[(j * v.D + k) * v.W + i]) cells.push([i, j - lowest, k, id]);
-  const roles: Roles = { [MESH_ROLE]: { n: cells.length, ids: { [MESH_BLOCK]: cells.length } } };
+  for (let j = lowest; j < v.H; j++) for (let k = 0; k < v.D; k++) for (let i = 0; i < v.W; i++) {
+    const p = (j * v.D + k) * v.W + i;
+    if (!v.solid[p]) continue;
+    const g = v.group ? v.group[p] - 1 : 0, name = M.groups[g].name, r = roles[name] || (roles[name] = { n: 0, ids: {} });
+    r.n++;
+    r.ids[base[g]] = (r.ids[base[g]] || 0) + 1;
+    cells.push([i, j - lowest, k, ids[g]]);
+  }
   return { cells, roles, ...bounds(cells) };
 }
 
@@ -338,6 +347,7 @@ function finish(fig: Figure, st: BuildSettings): BuildResult {
     if (z > Mz) Mz = z;
     return [x, j, z, rotateState(id, quarter)] as const;
   });
+  if (!out.length) mx = my = mz = Mx = My = Mz = 0;
   const W = Mx - mx + 1, H = My - my + 1, D = Mz - mz + 1;
   const pal: (string | null)[] = [null], palIdx: Record<string, number> = {}, grid = new Uint16Array(W * H * D);
   const counts: Record<string, number> = {};

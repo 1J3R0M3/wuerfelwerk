@@ -11,6 +11,11 @@
   import { settings } from '../../lib/state.svelte';
   import RangeField from '../RangeField.svelte';
   import Segmented from '../Segmented.svelte';
+  import BlockTile from './BlockTile.svelte';
+  import SwapPanel from '../SwapPanel.svelte';
+  import { library } from '../../lib/templates.svelte';
+  import { FAMILY_OPTIONS } from '../../lib/summary';
+  import type { Family } from '../../core/blocks';
 
   let { ctx, def }: { ctx: BrushCtx | null; def: Subject | null } = $props();
 
@@ -18,6 +23,7 @@
   const counts = $derived(ctx ? Object.entries(ctx.R.counts).sort((a, b) => b[1] - a[1]) : []);
   const R = $derived(ctx?.R);
   const tool = $derived(BLOCK_TOOLS.find(t => t[0] === brush.tool));
+  const own = $derived(def?.kind === 'structure' && def.format === 'own');
 
   function drop() {
     if (!ctx) return;
@@ -31,7 +37,26 @@
   }
 </script>
 
-{#if def}
+{#if editor.hello === 'model'}
+  <div class="ed-hello">
+    <b>Modell geladen.</b> Stell die Höhe und „Oben ist“ so ein, dass es richtig steht. Weiter unten bekommt jedes Teil
+    bzw. jede Farbe einen Block. Mit Setzen, Malen und Entfernen bessert du einzelne Blöcke nach. <b>Fertig</b> übernimmt alles.
+  </div>
+{:else if editor.hello === 'build'}
+  <div class="ed-hello">
+    <b>Leere Baufläche.</b> Wähle links unten einen Block und klicke auf den Boden. Quader, Kugel und Linie setzen viele
+    Blöcke auf einmal, Spiegeln baut beide Seiten gleich. Alles wird sofort gespeichert.
+  </div>
+{/if}
+
+{#if def && own}
+  <div class="grp">
+    <label class="lbl" for="ed-build-name">Name des Bauwerks</label>
+    <input id="ed-build-name" class="ed-input" value={def.name} maxlength="60"
+      onchange={e => library.rename(def.id, e.currentTarget.value)}>
+    {#if R}<p class="hint">{R.total ? `${R.W} × ${R.D} × ${R.H} · ${R.total.toLocaleString('de-DE')} Blöcke` : 'Noch leer'}</p>{/if}
+  </div>
+{:else if def}
   <div class="grp">
     <div class="lbl">{def.kind === 'mesh' ? '3D-Modell' : def.kind === 'structure' ? 'Bauwerk' : editor.subject ? 'Tier' : 'Figur'}</div>
     <p class="hint"><b>{def.name}</b>{#if R}&nbsp;· {R.W} × {R.D} × {R.H} · {R.total.toLocaleString('de-DE')} Blöcke{/if}</p>
@@ -49,6 +74,15 @@
           onchange={v => (settings.opts[o.key] = v)} />
       </div>
     {/each}
+    {#if def.groups.some(g => g.rgb)}
+      <div class="grp">
+        <div class="lbl">Farben aus der Datei als</div>
+        <Segmented name="ed-family" label="Blockfamilie" options={FAMILY_OPTIONS} value={settings.family} onchange={v => (settings.family = v as Family)} />
+      </div>
+    {/if}
+    {#if R && R.roles.length > 1}
+      <SwapPanel roles={R.roles} open hint={def.groups.some(g => g.rgb) ? 'Jede Farbe aus der Datei bekommt den ähnlichsten Block. Hier lässt er sich tauschen.' : 'Jedes Teil aus der Datei bekommt einen eigenen Block.'} />
+    {/if}
   {/if}
 {/if}
 
@@ -67,7 +101,7 @@
       <button type="button" class="linkish inline" onclick={drop} title="Lässt sich rückgängig machen">Alle verwerfen</button>
     {:else}Noch nichts von Hand geändert.{/if}
   </p>
-  <p class="hint">Sie bleiben gespeichert und gelten für {def?.kind === 'mesh' ? 'genau diese Höhe und Optionen' : def?.kind === 'structure' ? 'dieses Bauwerk' : 'genau diese Größe und Variante'};
+  <p class="hint" hidden={own}>Sie bleiben gespeichert und gelten für {def?.kind === 'mesh' ? 'genau diese Höhe und Optionen' : def?.kind === 'structure' ? 'dieses Bauwerk' : 'genau diese Größe und Variante'};
     Blickrichtung, Sockel und Blockwahl auf der Hauptseite ändern daran nichts.</p>
 </div>
 
@@ -78,7 +112,7 @@
       {#each counts as [id, c] (id)}
         <li>
           <button type="button" class="bt-row" class:on={id === brush.block} title="Als Pinselblock nehmen" onclick={() => use(id)}>
-            <i class="sw" style:background={blockInfo(id).hex}></i><span>{blockInfo(id).de}</span><b>{c}</b>
+            <BlockTile {id} size={18} /><span>{blockInfo(id).de}</span><b>{c}</b>
           </button>
         </li>
       {/each}

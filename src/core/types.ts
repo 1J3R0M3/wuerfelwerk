@@ -1,7 +1,7 @@
 import type { ColorName, Family } from './blocks';
 import type { TemplateJSON } from './template/format';
 import type { Imported } from './import/common';
-import type { MeshFormat, MeshUp } from './mesh/parse';
+import type { MeshFormat, MeshGroup, MeshUp } from './mesh/parse';
 
 /**
  * Körperzone. Bekannte Zonen (body, head, face, leg, tail, …) haben feste deutsche Namen und Sonderregeln
@@ -86,7 +86,7 @@ export interface StructureDef extends Imported {
   bytes: Uint8Array;
 }
 
-/** Ein 3D-Modell aus Dreiecken (.stl, .obj), das in jeder Größe in Blöcke umgerechnet wird */
+/** Ein 3D-Modell aus Dreiecken (.stl, .obj, .3mf, ZIP), das in jeder Größe in Blöcke umgerechnet wird */
 export interface MeshDef {
   kind: 'mesh';
   id: string;
@@ -96,6 +96,10 @@ export interface MeshDef {
   /** je Dreieck neun Zahlen: x, y, z der drei Ecken, in Einheiten der Datei */
   positions: Float32Array;
   triCount: number;
+  /** Teile oder Farben, jedes mit eigenem Block */
+  groups: MeshGroup[];
+  /** Gruppe je Dreieck, fehlt bei nur einer */
+  tri?: Uint16Array;
   /** übliche Achse nach oben für das Format; Startwert der Option „Oben ist“ */
   up: MeshUp;
   warnings: string[];

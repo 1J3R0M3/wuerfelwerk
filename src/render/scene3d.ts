@@ -6,8 +6,9 @@
 
 import {
   BoxGeometry, BufferAttribute, BufferGeometry, CircleGeometry, Color, EdgesGeometry, LineBasicMaterial, LineSegments, Mesh,
-  MeshBasicMaterial, OrthographicCamera, Scene, ShaderMaterial, Vector3, WebGLRenderer,
+  MeshBasicMaterial, OrthographicCamera, Scene, ShaderMaterial, Vector3, WebGLRenderer, DataTexture, NearestFilter, RGBAFormat,
 } from 'three';
+import { PATTERN_COUNT, patternAtlas, TEX } from '../core/textures';
 import type { V3 } from '../core/brush';
 import type { BuildResult } from '../core/types';
 import { parseColor, type Theme } from './canvas';
@@ -18,40 +19,68 @@ const VERT = /* glsl */ `
 attribute vec3 aCol;
 attribute vec2 aUv;
 attribute float aHl;
+attribute vec3 aTex;
 varying vec3 vCol;
 varying vec2 vUv;
 varying float vHl;
+varying vec3 vTex;
 void main() {
   vCol = aCol;
   vUv = aUv;
   vHl = aHl;
+  vTex = aTex;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }`;
 
-// Kantenlinien etwa 1 Pixel breit, egal wie groß ein Block auf dem Bildschirm ist
+// Kantenlinien etwa 1 Pixel breit, egal wie groß ein Block auf dem Bildschirm ist.
+// Die Blockfarbe wird mit dem Pixelmuster des Blocks (textures.ts) aufgehellt oder abgedunkelt.
 const FRAG = /* glsl */ `
 uniform vec3 uEdge;
 uniform float uEdgeA;
 uniform vec3 uAccent;
+uniform sampler2D uTex;
+uniform float uTexN;
 varying vec3 vCol;
 varying vec2 vUv;
 varying float vHl;
+varying vec3 vTex;
 void main() {
   vec2 f = fract(vUv);
   vec2 px = min(f, 1.0 - f) / max(fwidth(vUv), vec2(1e-5));
   float m = min(px.x, px.y);
-  vec3 c = mix(vCol, uEdge, (1.0 - smoothstep(0.0, 1.0, m)) * uEdgeA);
+  // Muster: u nach rechts, v nach oben; kleine Ränder, damit kein Nachbarmuster durchscheint
+  vec2 t = clamp(fract(vTex.xy), 0.001, 0.999);
+  float L = texture2D(uTex, vec2((vTex.z + t.x) / uTexN, 1.0 - t.y)).r * 2.0;
+  vec3 base = min(vCol * L, vec3(1.0));
+  vec3 c = mix(base, uEdge, (1.0 - smoothstep(0.0, 1.0, m)) * uEdgeA);
   if (vHl > 0.5) c = mix(c, uAccent, 1.0 - smoothstep(0.6, 1.6, m));
   gl_FragColor = vec4(c, 1.0);
 }`;
 
 export const rgb01 = (c: [number, number, number, number]) => new Vector3(c[0] / 255, c[1] / 255, c[2] / 255);
 
+/** Alle Pixelmuster in einer Textur, einmal für die ganze Seite */
+let atlas: DataTexture | null = null;
+function patternTexture() {
+  if (atlas) return atlas;
+  const lum = patternAtlas(), rgba = new Uint8Array(lum.length * 4);
+  for (let i = 0; i < lum.length; i++) rgba[i * 4] = rgba[i * 4 + 1] = rgba[i * 4 + 2] = lum[i], rgba[i * 4 + 3] = 255;
+  atlas = new DataTexture(rgba, TEX * PATTERN_COUNT, TEX, RGBAFormat);
+  atlas.magFilter = NearestFilter;
+  atlas.minFilter = NearestFilter;
+  atlas.flipY = false;
+  atlas.needsUpdate = true;
+  return atlas;
+}
+
 export function voxelMaterial() {
   return new ShaderMaterial({
     vertexShader: VERT,
     fragmentShader: FRAG,
-    uniforms: { uEdge: { value: new Vector3() }, uEdgeA: { value: 0 }, uAccent: { value: new Vector3() } },
+    uniforms: {
+      uEdge: { value: new Vector3() }, uEdgeA: { value: 0 }, uAccent: { value: new Vector3() },
+      uTex: { value: patternTexture() }, uTexN: { value: PATTERN_COUNT },
+    },
   });
 }
 
@@ -61,6 +90,7 @@ export function geometry(m: MeshData) {
   g.setAttribute('aCol', new BufferAttribute(m.col, 3, true));
   g.setAttribute('aUv', new BufferAttribute(m.uv, 2));
   g.setAttribute('aHl', new BufferAttribute(m.hl, 1));
+  g.setAttribute('aTex', new BufferAttribute(m.tex, 3));
   g.setIndex(new BufferAttribute(m.index, 1));
   return g;
 }

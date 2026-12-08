@@ -2,7 +2,7 @@
   import { onDestroy, untrack } from 'svelte';
   import { buildInput, saveSettings } from './core/settings';
   import { Builder } from './lib/builder.svelte';
-  import { addFile, resetSettings, settings, subject } from './lib/state.svelte';
+  import { resetSettings, settings, subject } from './lib/state.svelte';
   import SettingsPanel from './components/SettingsPanel.svelte';
   import Stats from './components/Stats.svelte';
   import ModelView from './components/ModelView.svelte';
@@ -12,7 +12,8 @@
   import ExportCard from './components/ExportCard.svelte';
   import PixelIcon from './components/PixelIcon.svelte';
   import Editor from './components/editor/Editor.svelte';
-  import { editor } from './lib/editor.svelte';
+  import { editor, loadFile } from './lib/editor.svelte';
+  import LoadOverlay from './components/LoadOverlay.svelte';
   import { brushCtx } from './lib/brush.svelte';
   import { library } from './lib/templates.svelte';
 
@@ -65,7 +66,7 @@
     e.preventDefault();
     dragging = false;
     const f = e.dataTransfer!.files[0];
-    if (f) await addFile(f);
+    if (f) await loadFile(f);
   }
 </script>
 
@@ -119,3 +120,5 @@
   {/if}
 </div>
 {/if}
+
+<LoadOverlay />

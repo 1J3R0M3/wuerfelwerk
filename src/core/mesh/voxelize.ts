@@ -20,6 +20,8 @@ export interface MeshVoxelOptions {
   length: number;
   /** Oberfläche zusätzlich setzen, damit dünne Teile erhalten bleiben */
   thin: boolean;
+  /** Gruppe (Teil oder Farbe) je Dreieck; dann bekommt jeder Block die Gruppe der nächsten Oberfläche */
+  tri?: Uint16Array;
 }
 
 export interface MeshVoxels {
@@ -31,6 +33,8 @@ export interface MeshVoxels {
   count: number;
   /** Spalten, in denen das Modell nicht geschlossen ist */
   openColumns: number;
+  /** Gruppe + 1 je Block, nur mit tri */
+  group?: Uint16Array;
 }
 
 export const MESH_LIMITS = { side: 256, blocks: 500_000 } as const;
@@ -50,7 +54,8 @@ const JU = 1.31e-4, JW = 2.77e-4;
 
 export function voxelizeMesh(positions: Float32Array, o: MeshVoxelOptions): MeshVoxels {
   const n = positions.length / 9, rot = AXES[o.up];
-  const P = new Float64Array(positions.length);
+  // Float32 reicht für Blockkoordinaten und spart bei großen Modellen viel Speicher
+  const P = new Float32Array(positions.length);
   let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
   for (let p = 0; p < positions.length; p += 3) {
     const [x, y, z] = rot(positions[p], positions[p + 1], positions[p + 2]);
@@ -162,5 +167,37 @@ export function voxelizeMesh(positions: Float32Array, o: MeshVoxelOptions): Mesh
   if (!count) throw new Error('Aus dem Modell entsteht bei dieser Größe kein einziger Block. Bitte die Höhe vergrößern.');
   if (count > MESH_LIMITS.blocks)
     throw new Error(`Das Modell hätte ${count.toLocaleString('de-DE')} Blöcke, höchstens ${MESH_LIMITS.blocks.toLocaleString('de-DE')} sind möglich. Bitte die Höhe verringern.`);
-  return { W, H, D, solid, count, openColumns };
+  return { W, H, D, solid, count, openColumns, group: o.tri ? groupsOf(P, o.tri, solid, W, H, D) : undefined };
+}
+
+/** Gruppe je Block: Oberflächenblöcke vom Dreieck, das sie berührt, innen vom nächsten Oberflächenblock */
+function groupsOf(P: Float32Array, tri: Uint16Array, solid: Uint8Array, W: number, H: number, D: number): Uint16Array {
+  const g = new Uint16Array(solid.length), n = P.length / 9, queue: number[] = [];
+  const at = (u: number, v: number, w: number) => {
+    const i = Math.min(W - 1, Math.max(0, Math.floor(u))), j = Math.min(H - 1, Math.max(0, Math.floor(v))), k = Math.min(D - 1, Math.max(0, Math.floor(w)));
+    return (j * D + k) * W + i;
+  };
+  for (let t = 0; t < n; t++) {
+    const b = t * 9, val = tri[t] + 1;
+    const e = Math.max(
+      Math.hypot(P[b + 3] - P[b], P[b + 4] - P[b + 1], P[b + 5] - P[b + 2]),
+      Math.hypot(P[b + 6] - P[b], P[b + 7] - P[b + 1], P[b + 8] - P[b + 2]),
+      Math.hypot(P[b + 6] - P[b + 3], P[b + 7] - P[b + 4], P[b + 8] - P[b + 5]));
+    const m = Math.min(256, Math.max(1, Math.ceil(e * 2)));
+    for (let p = 0; p <= m; p++) for (let q = 0; q <= m - p; q++) {
+      const a = p / m, c = q / m, r = 1 - a - c;
+      const idx = at(r * P[b] + a * P[b + 3] + c * P[b + 6], r * P[b + 1] + a * P[b + 4] + c * P[b + 7], r * P[b + 2] + a * P[b + 5] + c * P[b + 8]);
+      if (solid[idx] && !g[idx]) { g[idx] = val; queue.push(idx); }
+    }
+  }
+  // nach innen weitergeben, Schicht für Schicht
+  const WD = W * D;
+  for (let h = 0; h < queue.length; h++) {
+    const idx = queue[h], val = g[idx], i = idx % W, k = Math.floor(idx / W) % D, j = Math.floor(idx / WD);
+    const nb = [i > 0 ? idx - 1 : -1, i < W - 1 ? idx + 1 : -1, k > 0 ? idx - W : -1, k < D - 1 ? idx + W : -1, j > 0 ? idx - WD : -1, j < H - 1 ? idx + WD : -1];
+    for (const q of nb) if (q >= 0 && solid[q] && !g[q]) { g[q] = val; queue.push(q); }
+  }
+  // Blöcke ohne Verbindung zur Oberfläche (selten): erste Gruppe
+  for (let q = 0; q < g.length; q++) if (solid[q] && !g[q]) g[q] = 1;
+  return g;
 }

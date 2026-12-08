@@ -2,11 +2,12 @@
   /*
    * 3D-Ansicht des Editors, füllt das ganze Fenster. Unten schwebt die Leiste für Ansicht, Varianten und Größe.
    *   Wählen: Teil ziehen verschiebt (Umschalt: eine Achse, Alt: fein), Quadrate ändern Größe, Punkte, Spitze
-   *   Block-Werkzeuge: Klicken oder Ziehen setzt, übermalt oder entfernt Blöcke; Alt+Klick nimmt einen Block auf
+   *   Block-Werkzeuge: Klicken oder Ziehen setzt, übermalt oder entfernt Blöcke; Alt+Klick nimmt einen Block auf.
+   *   Pinselformen wie in Voxel-Editoren: Quader (Fläche ziehen, dann Höhe mit der Maus), Kugel, Linie
    *   leere Fläche ziehen: drehen (3D) bzw. verschieben; rechte Maustaste: verschieben; Rad: zoomen
    */
   import { onDestroy, onMount, untrack } from 'svelte';
-  import { blockAt, groundCell, raycast, type V3 as GV3 } from '../../core/brush';
+  import { blockAt, boxCells, groundCell, lineCells, raycast, sphereCells, type V3 as GV3 } from '../../core/brush';
   import { blockInfo } from '../../core/blockinfo';
   import {
     clone, evalPart, evalSpot, movePart, moveSpot, partActive, zoneColor, type NumPart, type V3,
@@ -14,7 +15,10 @@
   import { dragPartHandle, dragSpotHandle, partHandles, spotHandles, type Handle } from '../../core/editor/handles';
   import type { Env } from '../../core/template/expr';
   import type { PartJSON, SpotJSON } from '../../core/template/format';
-  import { applyTool, beginStroke, BLOCK_TOOLS, brush, endStroke, isBlockTool, setTool, type BlockTool, type BrushCtx } from '../../lib/brush.svelte';
+  import {
+    applyCells, applyTool, beginStroke, BLOCK_TOOLS, brush, BRUSH_SHAPES, endStroke, isBlockTool, MAX_SHAPE_CELLS, setTool, withMirror,
+    type BlockTool, type BrushCtx, type BrushShape,
+  } from '../../lib/brush.svelte';
   import { commit, duplicate, editor, noteBlocks, redo, remove, reorder, undo, type ViewName } from '../../lib/editor.svelte';
   import { readTheme } from '../../render/canvas';
   import type { Camera, EditorScene, Pick } from '../../render/editor3d';
@@ -98,7 +102,8 @@
   function fit() {
     const [lo, hi] = bounds();
     cam.target = [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2];
-    radius = Math.max(2.5, Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2);
+    // ein leeres oder kleines Bauwerk: trotzdem eine Baufläche zeigen
+    radius = Math.max(blocksOnly ? 8 : 2.5, Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2);
     cam.zoom = 1;
   }
   function setView(v: ViewName) {
@@ -144,7 +149,7 @@
     const spots = t ? ([['eye', t.eyes], ['nose', t.nose]] as const).flatMap(([kind, f]) => (f?.spots ?? []).map((s, i) => ({ kind, i, s: evalSpot(s, env) }))) : [];
     scene.draw({
       R, step, parts: pv, spots, spotZ, sel: editor.sel && t && showShapes ? { ...editor.sel } : null, handles, hoverHandle: hover,
-      shapes: showShapes, cam: { ...cam, target: [...cam.target] as V3 }, radius, cursor: isBlockTool(brush.tool) ? cursorBlock : null,
+      shapes: showShapes, cam: { ...cam, target: [...cam.target] as V3 }, radius, cursor: isBlockTool(brush.tool) ? cursorBlock : null, shape: shapePreview,
       layer: !showShapes ? editor.layer : null, pad: { ...pad },
     }, readTheme(), w, h);
   });
@@ -157,13 +162,13 @@
     if (!scene || !ctx) return null;
     const G = ctx.R, { o, d } = scene.gridRay(px, py), tool: BlockTool = alt ? 'pick' : brush.tool as BlockTool;
     const hit = raycast(G, o, d, editor.layer ?? G.H - 1);
-    if (tool !== 'add') return hit ? { cell: hit.cell, tool } : null;
+    if (tool !== 'add') return hit ? { cell: hit.cell, tool, normal: hit.normal } : null;
     if (hit) {
       const c = hit.cell.map((v, a) => v + hit.normal[a]) as GV3;
       return c[1] >= 0 && !blockAt(G, c) ? { cell: c, tool, normal: hit.normal } : null;
     }
     // auf den Boden neben der Figur, nicht beliebig weit weg
-    const g = groundCell(o, d), m = 6;
+    const g = groundCell(o, d), m = 24;
     return g && g[0] >= -m && g[2] >= -m && g[0] < G.W + m && g[2] < G.D + m ? { cell: g, tool, normal: [0, 1, 0] } : null;
   }
   function showCursor(tg: Target | null) {
@@ -179,6 +184,61 @@
     if (stroke.plane && (!tg.normal || tg.normal[stroke.plane[0]] === 0 || tg.cell[stroke.plane[0]] !== stroke.plane[1])) return;
     stroke.last = k;
     applyTool(ctx, tg.cell, tg.tool);
+  }
+
+  /* ---------- Quader, Kugel, Linie ---------- */
+  interface ShapeOp { tool: 'add' | 'paint' | 'erase'; shape: Exclude<BrushShape, 'block'>; s: GV3; n: GV3; e: GV3; phase: 'drag' | 'height'; h: number }
+  let shapeOp: ShapeOp | null = null;
+  let shapePreview = $state.raw<{ cells: GV3[]; kind: BrushCursor['kind']; hex: string; n: number; h: number | null } | null>(null);
+
+  /** Rasterstelle unter der Maus in der Ebene, in der die Form begann */
+  function planeCell(px: number, py: number, op: ShapeOp): GV3 | null {
+    const { o, d } = scene!.gridRay(px, py), a = op.n.findIndex(v => v !== 0);
+    if (a < 0 || Math.abs(d[a]) < 1e-9) return null;
+    const tt = (op.s[a] + 0.5 - o[a]) / d[a];
+    if (tt < 0) return null;
+    return [0, 1, 2].map(i => i === a ? op.s[a] : Math.floor(o[i] + d[i] * tt)) as GV3;
+  }
+  /** Setzen baut von der Fläche weg, Malen und Entfernen in die Blöcke hinein */
+  const outward = (op: ShapeOp) => (op.tool === 'add' ? op.n : op.n.map(v => -v)) as GV3;
+  /** Höhe des Quaders: nächster Punkt zwischen Mausstrahl und der Senkrechten über der Ecke */
+  function heightAt(px: number, py: number, op: ShapeOp): number {
+    const { o, d } = scene!.gridRay(px, py), u = outward(op), c = op.e.map(v => v + 0.5);
+    const w0 = [c[0] - o[0], c[1] - o[1], c[2] - o[2]];
+    const b = u[0] * d[0] + u[1] * d[1] + u[2] * d[2], cc = d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
+    const dd = u[0] * w0[0] + u[1] * w0[1] + u[2] * w0[2], e = d[0] * w0[0] + d[1] * w0[1] + d[2] * w0[2];
+    const den = cc - b * b;
+    if (Math.abs(den) < 1e-9) return op.h;
+    return Math.max(1, Math.min(128, Math.round((b * e - cc * dd) / den) + 1));
+  }
+  function shapeCells(op: ShapeOp): GV3[] {
+    if (op.shape === 'line') return lineCells(op.s, op.e);
+    if (op.shape === 'sphere') {
+      const r = Math.min(48, Math.round(Math.hypot(op.e[0] - op.s[0], op.e[1] - op.s[1], op.e[2] - op.s[2])));
+      // Setzen: die Kugel liegt auf der Fläche auf
+      const c = op.tool === 'add' ? op.s.map((v, i) => v + op.n[i] * r) as GV3 : op.s;
+      return sphereCells(c, r);
+    }
+    const u = outward(op);
+    return boxCells(op.s, op.e.map((v, i) => v + u[i] * (op.h - 1)) as GV3);
+  }
+  function previewShape(op: ShapeOp | null) {
+    if (!op || !ctx) { shapePreview = null; return; }
+    const cells = withMirror(ctx, shapeCells(op));
+    shapePreview = { cells: cells.length > 60_000 ? [] : cells, kind: op.tool, hex: blockInfo(brush.block).hex, n: cells.length, h: op.phase === 'height' ? op.h : null };
+  }
+  function commitShape() {
+    const op = shapeOp;
+    shapeOp = null;
+    shapePreview = null;
+    if (!op || !ctx) return;
+    beginStroke(ctx);
+    applyCells(ctx, shapeCells(op), op.tool);
+    if (endStroke(ctx)) noteBlocks();
+  }
+  function cancelShape() {
+    shapeOp = null;
+    shapePreview = null;
   }
 
   /* ---------- Ziehen ---------- */
@@ -198,10 +258,17 @@
     const [x, y] = pos(e);
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     if (e.button === 2 || e.button === 1) { drag = { type: 'pan', x, y, moved: false, picked: true }; return; }
+    if (shapeOp?.phase === 'height') { commitShape(); return; }
     if (isBlockTool(brush.tool) && ctx) {
       const tg = targetAt(x, y, e.altKey);
       if (tg) {
         if (tg.tool === 'pick') { applyTool(ctx, tg.cell, 'pick'); showCursor(targetAt(x, y, e.altKey)); return; }
+        if (brush.shape !== 'block') {
+          shapeOp = { tool: tg.tool, shape: brush.shape, s: tg.cell, n: tg.normal ?? [0, 1, 0], e: tg.cell, phase: 'drag', h: 1 };
+          cursorBlock = null;
+          previewShape(shapeOp);
+          return;
+        }
         beginStroke(ctx);
         const axis = tg.normal ? tg.normal.findIndex(v => v !== 0) : -1;
         stroke = { plane: axis >= 0 ? [axis, tg.cell[axis]] : null, last: '', x, y };
@@ -243,6 +310,17 @@
   function move(e: PointerEvent) {
     if (!scene) return;
     const [px, py] = pos(e);
+    if (shapeOp) {
+      const op = shapeOp;
+      if (op.phase === 'drag') {
+        const c = planeCell(px, py, op);
+        if (c && c.join() !== op.e.join()) { op.e = c; previewShape(op); }
+      } else {
+        const hh = heightAt(px, py, op);
+        if (hh !== op.h) { op.h = hh; previewShape(op); }
+      }
+      return;
+    }
     if (stroke) {
       // Zwischenpunkte, damit eine schnelle Bewegung keine Lücken lässt
       const dx = px - stroke.x, dy = py - stroke.y, n = Math.min(64, Math.ceil(Math.hypot(dx, dy) / 3));
@@ -308,6 +386,12 @@
   }
 
   function up() {
+    if (shapeOp?.phase === 'drag') {
+      // Quader: erst die Grundfläche, dann die Höhe mit der Maus; Kugel und Linie sind fertig
+      if (shapeOp.shape === 'box') { shapeOp.phase = 'height'; previewShape(shapeOp); }
+      else commitShape();
+      return;
+    }
     if (stroke && ctx) { if (endStroke(ctx)) noteBlocks(); }
     stroke = null;
     if (!drag) return;
@@ -335,7 +419,14 @@
     commit();
   }
 
+  function chooseShape(sh: BrushShape) {
+    cancelShape();
+    brush.shape = sh;
+    if (!isBlockTool(brush.tool) || brush.tool === 'pick') chooseTool('add');
+  }
+
   function chooseTool(tool: typeof brush.tool) {
+    cancelShape();
     if (tool === 'select' && blocksOnly) return;
     setTool(tool);
     if (isBlockTool(tool)) { editor.shapes = false; if (!blocksOnly) editor.tab = 'blocks'; }
@@ -352,7 +443,7 @@
     else if (ctrl && lk === 'y') redo(ctx);
     else if (ctrl && lk === 'd' && t) duplicate();
     else if ((k === 'Delete' || k === 'Backspace') && t) remove();
-    else if (k === 'Escape') { if (isBlockTool(brush.tool) && !blocksOnly) chooseTool('select'); else editor.sel = null; }
+    else if (k === 'Escape') { if (shapeOp) cancelShape(); else if (isBlockTool(brush.tool) && !blocksOnly) chooseTool('select'); else editor.sel = null; }
     else if (e.altKey && (k === 'ArrowUp' || k === 'ArrowDown') && t) reorder(k === 'ArrowUp' ? -1 : 1);
     else if (k.startsWith('Arrow') && editor.sel && t) nudge(k === 'ArrowLeft' ? -1 : k === 'ArrowRight' ? 1 : 0, k === 'ArrowUp' ? -1 : k === 'ArrowDown' ? 1 : 0, e.shiftKey);
     else if (!ctrl && !e.altKey && ['1', '2', '3', '4'].includes(k)) setView((['3d', 'front', 'side', 'top'] as const)[Number(k) - 1]);
@@ -363,6 +454,8 @@
     else if (!ctrl && lk === 'm') chooseTool('paint');
     else if (!ctrl && lk === 'e') chooseTool('erase');
     else if (!ctrl && lk === 'i') chooseTool('pick');
+    else if (!ctrl && !e.altKey && BRUSH_SHAPES.some(b => b[3].toLowerCase() === lk)) chooseShape(BRUSH_SHAPES.find(b => b[3].toLowerCase() === lk)![0]);
+    else if (!ctrl && lk === 'x') brush.mirror = !brush.mirror;
     else if (!ctrl && (k === 'PageUp' || k === 'PageDown') && R && !showShapes) stepLayer(k === 'PageUp' ? 1 : -1);
     else done = false;
     if (done) e.preventDefault();
@@ -377,8 +470,11 @@
   const VIEWS: [ViewName, string, string][] = [['3d', '3D', '1'], ['front', 'Vorne', '2'], ['side', 'Seite', '3'], ['top', 'Oben', '4']];
   let help = $state(false);
   const toolInfo = $derived(BLOCK_TOOLS.find(x => x[0] === brush.tool));
+  const shapeInfo = $derived(BRUSH_SHAPES.find(x => x[0] === brush.shape)!);
   const hint = $derived(
-    toolInfo ? `${toolInfo[1]}: ${toolInfo[2]} · Alt+Klick nimmt einen Block auf · Ziehen auf leerer Fläche dreht`
+    shapePreview ? `${shapePreview.n.toLocaleString('de-DE')} Blöcke${shapePreview.n > MAX_SHAPE_CELLS ? ' – zu viele, nur ein Teil wird gesetzt' : ''}${shapePreview.h !== null ? ` · Höhe ${shapePreview.h} · Klicken setzt, Esc bricht ab` : ''}`
+      : toolInfo && toolInfo[0] !== 'pick' && brush.shape !== 'block' ? `${toolInfo[1]} · ${shapeInfo[1]}: ${shapeInfo[2]}${brush.mirror ? ' · gespiegelt' : ''}`
+      : toolInfo ? `${toolInfo[1]}: ${toolInfo[2]}${brush.mirror ? ' · gespiegelt' : ''} · Alt+Klick nimmt einen Block auf · Ziehen auf leerer Fläche dreht`
       : editor.sel ? 'Ziehen verschiebt · Quadrate ändern die Größe · Umschalt: eine Achse · Alt: fein'
       : editor.view === '3d' ? 'Teil anklicken zum Bearbeiten · Ziehen dreht die Ansicht · Rad zoomt' : 'Teil anklicken zum Bearbeiten · Ziehen verschiebt die Ansicht · Rad zoomt');
 </script>
@@ -435,7 +531,7 @@
     {:else if buildError}<span class="bad" role="alert">{buildError}</span>
     {:else}<span class="muted">{hint}</span>{/if}
     {#if busy}<span class="muted">wird berechnet …</span>{/if}
-    {#if R}<span class="mono ws-count">{R.total.toLocaleString('de-DE')} Blöcke · {R.W} × {R.D} × {R.H}</span>{/if}
+    {#if R}<span class="mono ws-count">{R.total ? `${R.total.toLocaleString('de-DE')} Blöcke · ${R.W} × ${R.D} × ${R.H}` : '0 Blöcke'}</span>{/if}
   </div>
   {#if help}
     <div class="ws-help float" role="dialog" aria-label="Tastenkürzel">

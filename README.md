@@ -1,11 +1,13 @@
 # Würfelwerk – Bauvorlagen für Minecraft
 
-Browser-Tool, das Tierstatuen (Katze, Kuh), eigene Figuren aus dem Editor und Figuren aus 3D-Modellen (`.stl`, `.obj`) als Minecraft-Bauplan erzeugt: 3D-Vorschau auf Flachland, Ebenenplan,
+Browser-Tool, das Tierstatuen (Katze, Kuh), eigene Figuren und Bauwerke aus dem Editor und Figuren aus 3D-Modellen (`.stl`, `.obj`, `.3mf`, ZIP) als Minecraft-Bauplan erzeugt: 3D-Vorschau auf Flachland, Ebenenplan,
 Materialliste und `fill`/`setblock`-Befehle. Gebaut mit Vite, Svelte 5 und TypeScript.
 
 Die Berechnung läuft in einem Web Worker, die Seite bleibt also auch bei großen Statuen bedienbar. Die 3D-Vorschau
 zeichnet mit Three.js (WebGL) und zeigt auch importierte Bauwerke mit Hunderttausenden Blöcken flüssig. Three.js
 wird erst nach dem Start nachgeladen. Ohne WebGL zeichnet die Seite wie früher auf einer Canvas.
+Die Blöcke tragen eigene, im Code erzeugte 16×16-Pixelmuster (Ziegel, Bretter, Wolle, Stein …), keine Texturen aus
+Minecraft, die dürfen nicht mitgeliefert werden.
 
 ## Befehle
 
@@ -75,7 +77,9 @@ src/
     template/      Vorlagenformat, Formel-Parser, Prüfung, Übersetzung
     editor/        Editor: Vorlage bearbeiten, Anfasser, Rückgängig
     import/        .schem, .litematic, .nbt und .vox einlesen
-    mesh/          3D-Modelle (.stl, .obj) einlesen und in Blöcke umrechnen
+    mesh/          3D-Modelle (.stl, .obj, .3mf, ZIP) einlesen und in Blöcke umrechnen
+    textures.ts    eigene 16×16-Pixelmuster für die Blöcke in der Vorschau
+    zip.ts         ZIP-Archive lesen (für .3mf und MakerWorld-Downloads)
     nbt.ts         NBT lesen und schreiben
     export.ts      .schem, .litematic und .nbt schreiben
     blockinfo.ts   Name und Farbe für beliebige Blöcke
@@ -100,20 +104,30 @@ legacy/          alte Einzeldatei, dient als Referenz für den Vergleichstest
 ## Bauwerke importieren
 
 Fertige Bauwerke aus WorldEdit (`.schem`), Litematica (`.litematic`), Strukturblöcken (`.nbt`) und MagicaVoxel (`.vox`)
-lassen sich laden, drehen und mit eigenen Blöcken versehen. 3D-Modelle (`.stl` aus dem 3D-Druck, `.obj`) werden in
-einer wählbaren Höhe in Blöcke umgerechnet; dafür gibt es oben im Reiter „Figur“ den Knopf **„3D-Modell laden“**.
-Alle anderen Dateien lädt man im Reiter „Dateien“ oder zieht sie auf die Seite. Details: [docs/IMPORT.md](docs/IMPORT.md).
+lassen sich laden, drehen und mit eigenen Blöcken versehen. 3D-Modelle (`.stl` und `.3mf` aus dem 3D-Druck, `.obj`,
+ZIP-Archive wie die Downloads von MakerWorld) werden in einer wählbaren Höhe in Blöcke umgerechnet, mehrfarbige
+`.3mf`-Dateien mit den passenden Farben. Dafür gibt es oben im Reiter „Figur“ den Knopf **„3D-Modell laden“**; das
+Modell öffnet sich danach gleich im Editor. Alle anderen Dateien lädt man im Reiter „Dateien“ oder zieht sie auf die
+Seite. Während des Ladens zeigt eine Anzeige, was gerade passiert. Geladene Dateien bleiben im Browser gespeichert
+(IndexedDB, bis 500 MB je Modell). Details: [docs/IMPORT.md](docs/IMPORT.md).
 
 ## Editor
 
 Der Knopf **„Bearbeiten“** in der Modell-Karte öffnet den Editor im Vollbild: die 3D-Ansicht über das ganze Fenster,
-links die Werkzeuge, rechts eine Leiste mit Reitern, unten Ansicht und Ebenen. Derselbe Editor dient für zwei Dinge:
+links die Werkzeuge, rechts eine Leiste mit Reitern, unten Ansicht und Ebenen. Die Bedienung lehnt sich an
+Voxel-Editoren wie MagicaVoxel und Goxel an (nur die Ideen, kein Code). Derselbe Editor dient für drei Dinge:
+
+- **Eigene Bauwerke** von Grund auf (Knopf „Neues Bauwerk“ im Reiter „Figur“): eine leere Fläche, auf die man Block
+  für Block baut. Name und Blöcke werden sofort gespeichert.
 
 - **Blöcke nachbessern** bei Tieren, importierten Bauwerken und 3D-Modellen: einzelne Blöcke setzen (`S`), übermalen
   (`M`), entfernen (`E`) oder mit der Pipette aufnehmen (`I`, auch `Alt`+Klick). Ziehen mit „Setzen“ legt mehrere Blöcke
   in einer Ebene. Der Ebenen-Regler (`Bild↑`/`Bild↓`) blendet obere Ebenen aus, so kommt man auch ins Innere.
+- **Formen** für Setzen, Malen und Entfernen: Einzeln (`P`), Quader (`Q`: Grundfläche ziehen, loslassen, Höhe mit der
+  Maus wählen, klicken), Kugel (`K`: von der Mitte aus ziehen) und Linie (`L`). `Esc` bricht ab. **Spiegeln** (`X`)
+  baut links und rechts gleich. Den Block wählt man unten links aus Kacheln mit Pixelmuster, mit Suche.
 - **Eigene Figuren bauen** aus Kugeln, Klötzen, Röhren und Spitzen (Knöpfe „Eigene Figur bauen“ oder „Als Vorlage
-  nehmen“ im Reiter „Figur“). Hier gibt es zusätzlich das Werkzeug „Wählen“ (`V`) und die Formen links in der Leiste.
+  nehmen“ im Reiter „Figur“). Hier gibt es zusätzlich das Werkzeug „Wählen“ (`V`); neue Teile kommen aus dem Reiter „Teile“.
 
 `Strg+Z`/`Strg+Y` macht Formen und Blöcke gemeinsam rückgängig. Ebenenplan, Materialliste, Befehle und Export zeigen das
 Ergebnis. Die Block-Änderungen bleiben im Browser gespeichert und gehören zur Figur, nicht zum Bildausschnitt:

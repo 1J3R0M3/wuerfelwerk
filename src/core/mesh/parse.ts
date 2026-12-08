@@ -1,17 +1,28 @@
 /*
- * 3D-Modelle aus Dreiecken einlesen: STL (binär und Text) und OBJ.
+ * 3D-Modelle aus Dreiecken einlesen: STL (binär und Text) und OBJ. 3MF und ZIP stehen in archive.ts.
  * Ergebnis ist eine flache Liste von Eckpunkten, je Dreieck neun Zahlen (x, y, z dreimal).
  * Einheiten und Achsen bleiben wie in der Datei; umgerechnet wird erst beim Bauen.
  */
 
-export type MeshFormat = 'stl' | 'obj';
+export type MeshFormat = 'stl' | 'obj' | '3mf' | 'zip';
 /** Welche Achse der Datei nach oben zeigt */
 export type MeshUp = 'z' | 'y' | 'x';
+
+/** Teil oder Farbe eines Modells; jedes bekommt in „Blöcke selbst wählen“ einen eigenen Block */
+export interface MeshGroup {
+  name: string;
+  /** Farbe aus der Datei (3MF), sRGB */
+  rgb?: [number, number, number];
+}
 
 export interface ParsedMesh {
   format: MeshFormat;
   positions: Float32Array;
   triCount: number;
+  /** mindestens eine Gruppe */
+  groups: MeshGroup[];
+  /** Gruppe je Dreieck; fehlt, wenn es nur eine gibt */
+  tri?: Uint16Array;
   /** übliche Achse nach oben für dieses Format */
   up: MeshUp;
   warnings: string[];
@@ -20,9 +31,11 @@ export interface ParsedMesh {
 export class MeshError extends Error {}
 
 /** mehr Dreiecke würden die Seite zu lange beschäftigen */
-export const MAX_TRIANGLES = 2_000_000;
+export const MAX_TRIANGLES = 4_000_000;
 
-export const MESH_EXTENSIONS = ['.stl', '.obj'];
+export const MESH_EXTENSIONS = ['.stl', '.obj', '.3mf'];
+/** eine Gruppe für Modelle ohne Teile und Farben */
+export const ONE_GROUP: MeshGroup[] = [{ name: 'Figur' }];
 
 const ascii = (b: Uint8Array, from: number, to: number) => String.fromCharCode(...b.subarray(from, Math.min(to, b.length)));
 
@@ -44,7 +57,7 @@ export function looksLikeOBJ(b: Uint8Array, fileName = '') {
   return /^(\s*(#[^\n]*)?\n)*\s*(v|o|g|mtllib)\s/m.test(ascii(b, 0, 1000)) && /\nf\s/.test(ascii(b, 0, 200_000));
 }
 
-function checkCount(n: number) {
+export function checkCount(n: number) {
   if (!n) throw new MeshError('Die Datei enthält keine Dreiecke');
   if (n > MAX_TRIANGLES)
     throw new MeshError(`Das Modell hat ${n.toLocaleString('de-DE')} Dreiecke. Mehr als ${MAX_TRIANGLES.toLocaleString('de-DE')} sind zu viel, bitte vorher verkleinern (z. B. in Blender mit „Decimate“).`);
@@ -75,7 +88,7 @@ export function parseSTL(b: Uint8Array): ParsedMesh {
       const o = 84 + t * 50 + 12; // Normale überspringen: sie wird aus den Eckpunkten berechnet
       for (let c = 0; c < 9; c++) pos[t * 9 + c] = dv.getFloat32(o + c * 4, true);
     }
-    return { format: 'stl', up: 'z', warnings, ...clean(pos, n, warnings) };
+    return { format: 'stl', up: 'z', warnings, groups: ONE_GROUP, ...clean(pos, n, warnings) };
   }
   if (isAsciiSTL(b)) {
     const text = new TextDecoder().decode(b), nums: number[] = [];
@@ -83,7 +96,7 @@ export function parseSTL(b: Uint8Array): ParsedMesh {
     for (let m; (m = re.exec(text));) nums.push(+m[1], +m[2], +m[3]);
     const n = Math.floor(nums.length / 9);
     checkCount(n);
-    return { format: 'stl', up: 'z', warnings, ...clean(Float32Array.from(nums.slice(0, n * 9)), n, warnings) };
+    return { format: 'stl', up: 'z', warnings, groups: ONE_GROUP, ...clean(Float32Array.from(nums.slice(0, n * 9)), n, warnings) };
   }
   throw new MeshError('Die STL-Datei ist beschädigt: Größe und Anzahl der Dreiecke passen nicht zusammen.');
 }
@@ -112,7 +125,7 @@ export function parseOBJ(b: Uint8Array): ParsedMesh {
   if (bad) warnings.push(`${bad} Flächen mit ungültigen Eckpunkten wurden weggelassen.`);
   const n = pos.length / 9;
   checkCount(n);
-  return { format: 'obj', up: 'y', warnings, ...clean(Float32Array.from(pos), n, warnings) };
+  return { format: 'obj', up: 'y', warnings, groups: ONE_GROUP, ...clean(Float32Array.from(pos), n, warnings) };
 }
 
 /** Erkennt STL oder OBJ; null, wenn es keins von beiden ist */

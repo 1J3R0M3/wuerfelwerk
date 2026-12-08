@@ -15,7 +15,7 @@ import type { NumPart, NumSpot, V3 } from '../core/editor/doc';
 import type { Handle } from '../core/editor/handles';
 import type { BuildResult } from '../core/types';
 import { parseColor, type Theme } from './canvas';
-import { statueMesh } from './mesh';
+import { shellMesh, statueMesh } from './mesh';
 import { geometry, rgb01, voxelMaterial, type BrushCursor } from './scene3d';
 
 export interface PartView { n: NumPart | null; mirror: boolean; color: string; active: boolean }
@@ -40,6 +40,8 @@ export interface EditorInput {
   radius: number;
   /** Block-Pinsel: Vorschau, wo ein Block entsteht, übermalt wird oder verschwindet */
   cursor?: BrushCursor | null;
+  /** Quader, Kugel oder Linie in Arbeit: alle betroffenen Stellen (Rasterkoordinaten) */
+  shape?: { cells: readonly V3[]; kind: BrushCursor['kind']; hex: string } | null;
   /** nur bis zu dieser Ebene zeigen; null: alle */
   layer?: number | null;
   /** von schwebenden Leisten verdeckte Ränder in Pixeln: die Figur steht in der Mitte der freien Fläche */
@@ -162,6 +164,12 @@ export function createEditorScene(canvas: HTMLCanvasElement): EditorScene | null
   const ghost = new Mesh(box, ghostMat), lines = new LineSegments(new EdgesGeometry(box), lineMat);
   ghost.renderOrder = lines.renderOrder = 4;
   voxGroup.add(voxels, ghost, lines);
+  // Vorschau einer Pinselform: Außenhaut aller Stellen, leicht vor den vorhandenen Flächen
+  const shapeMat = new MeshBasicMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: DoubleSide });
+  const shapeMesh = new Mesh(new BufferGeometry(), shapeMat);
+  shapeMesh.renderOrder = 5;
+  voxGroup.add(shapeMesh);
+  let lastShape: readonly V3[] | null = null;
   const shapes = new Group(), spots = new Group(), handles = new Group();
   let grid = new GridHelper(40, 40);
   scene.add(grid, voxGroup, shapes, spots, handles);
@@ -283,7 +291,20 @@ export function createEditorScene(canvas: HTMLCanvasElement): EditorScene | null
         lastR = inp.R;
         lastLayer = layer;
       }
-      const cur = inp.cursor;
+      const sh = inp.shape;
+      shapeMesh.visible = !!sh?.cells.length;
+      if (sh && sh.cells !== lastShape) {
+        shapeMesh.geometry.dispose();
+        const g = new BufferGeometry();
+        g.setAttribute('position', new BufferAttribute(shellMesh(sh.cells), 3));
+        shapeMesh.geometry = g;
+        lastShape = sh.cells;
+      }
+      if (sh) {
+        shapeMat.color = new Color(sh.kind === 'erase' ? ERASE : sh.hex);
+        shapeMat.opacity = sh.kind === 'erase' ? 0.45 : 0.6;
+      }
+      const cur = sh ? null : inp.cursor;
       ghost.visible = lines.visible = !!cur;
       if (cur) {
         const grow = cur.kind === 'add' ? 1 : 1.06;
@@ -375,6 +396,8 @@ export function createEditorScene(canvas: HTMLCanvasElement): EditorScene | null
       box.dispose();
       lines.geometry.dispose();
       ghostMat.dispose();
+      shapeMat.dispose();
+      shapeMesh.geometry.dispose();
       lineMat.dispose();
       grid.geometry.dispose();
       (grid.material as Material).dispose();

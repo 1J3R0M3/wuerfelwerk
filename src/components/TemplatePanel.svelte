@@ -3,8 +3,8 @@
   import { MESH_FORMAT_LABEL } from '../core/mesh';
   import type { Subject } from '../core/types';
   import { downloadTemplate, library } from '../lib/templates.svelte';
-  import { addFile, chooseAnimal, fileStatus, removeEntry, settings } from '../lib/state.svelte';
-  import { editor, openFrom, openNew, resume } from '../lib/editor.svelte';
+  import { chooseAnimal, fileStatus, removeEntry, settings } from '../lib/state.svelte';
+  import { editor, loadFile, openFrom, openNew, resume } from '../lib/editor.svelte';
 
   /* Reiter „Dateien“: eigene Tiere (JSON) und Bauwerke laden, wählen, entfernen */
   let { def }: { def: Subject } = $props();
@@ -13,7 +13,7 @@
   async function picked() {
     const f = input.files?.[0];
     input.value = '';
-    if (f) await addFile(f);
+    if (f) await loadFile(f);
   }
 </script>
 
@@ -37,7 +37,8 @@
   <p class="hint">
     Lade weitere Tiere als Vorlage (<code>.json</code>) oder fertige Bauwerke aus WorldEdit (<code>.schem</code>),
     Litematica (<code>.litematic</code>), Strukturblöcken (<code>.nbt</code>) oder MagicaVoxel (<code>.vox</code>).
-    3D-Modelle (<code>.stl</code>, <code>.obj</code>), z. B. von Printables oder Thingiverse, werden in Blöcke umgerechnet.
+    3D-Modelle (<code>.stl</code>, <code>.obj</code>, <code>.3mf</code> oder ZIP), z. B. von MakerWorld, Printables oder Thingiverse,
+    werden in Blöcke umgerechnet, mit den Farben aus der Datei.
     Du kannst die Datei auch einfach auf die Seite ziehen.
   </p>
   <div class="tpl-actions">
@@ -46,7 +47,7 @@
       <button type="button" class="btn small" onclick={() => downloadTemplate(def)} title="Als Ausgangspunkt für ein eigenes Tier">„{def.name}“ als Vorlage</button>
     {/if}
   </div>
-  <input type="file" accept=".json,.schem,.litematic,.nbt,.vox,.stl,.obj,application/json" hidden bind:this={input} onchange={picked}>
+  <input type="file" accept=".json,.schem,.litematic,.nbt,.vox,.stl,.obj,.3mf,.zip,application/json" hidden bind:this={input} onchange={picked}>
 
   {#if fileStatus.message}
     <div class="tpl-msg" class:bad={fileStatus.errors.length} role="status">
@@ -63,7 +64,7 @@
       {#each library.structures as d (d.id)}
         <li class:current={settings.animal === d.id}>
           <button type="button" class="tpl-pick" onclick={() => chooseAnimal(d.id)} aria-pressed={settings.animal === d.id}>
-            <b>{d.name}</b><span class="muted"> · {d.W}×{d.D}×{d.H}</span>
+            <b>{d.name}</b><span class="muted"> · {d.format === 'own' ? 'eigenes Bauwerk' : `${d.W}×${d.D}×${d.H}`}</span>
           </button>
           <button type="button" class="btn small" onclick={() => removeEntry(d.id)} aria-label="Bauwerk {d.name} entfernen">Entfernen</button>
         </li>

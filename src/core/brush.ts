@@ -187,3 +187,87 @@ export function groundCell(o: V3, d: V3): V3 | null {
 export function countEdits(edits: Edits): number {
   return Object.keys(edits).length;
 }
+
+/**
+ * Mehrere Stellen auf einmal ändern (Quader, Kugel, Linie, Spiegeln). Wie editCell, aber in einem Durchgang.
+ * ops: Rasterstelle in R → Block oder null. Gibt dieselben Änderungen zurück, wenn sich nichts ändert.
+ */
+export function editCells(edits: Edits, base: BuildResult, R: BuildResult, facing: Facing, ops: readonly (readonly [V3, string | null])[]): Edits {
+  let next: Edits | null = null;
+  const back = -QUARTER[facing];
+  for (const [c, id] of ops) {
+    if (c[1] < 0 || blockAt(R, c) === id) continue;
+    const fig = gridToFig(R, facing, c), k = cellKey(fig);
+    const orig = blockAt(base, figToGrid(base, facing, fig));
+    const cur = next ?? edits;
+    if (orig === id) {
+      if (!(k in cur)) continue;
+      next ??= { ...edits };
+      delete next[k];
+    } else {
+      const v = id === null ? null : rotateState(id, back);
+      if (cur[k] === v) continue;
+      next ??= { ...edits };
+      next[k] = v;
+    }
+  }
+  return next ?? edits;
+}
+
+/* ---------- Formen des Pinsels, alle in Rasterkoordinaten ---------- */
+
+/** Alle Stellen im Quader zwischen a und b, beide Ecken eingeschlossen */
+export function boxCells(a: V3, b: V3): V3[] {
+  const out: V3[] = [];
+  const [x0, x1] = [Math.min(a[0], b[0]), Math.max(a[0], b[0])], [y0, y1] = [Math.min(a[1], b[1]), Math.max(a[1], b[1])], [z0, z1] = [Math.min(a[2], b[2]), Math.max(a[2], b[2])];
+  for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) out.push([x, y, z]);
+  return out;
+}
+
+/** Kugel um die Mitte c (Blockmitte) mit Radius r in Blöcken; r = 0 ist ein einzelner Block */
+export function sphereCells(c: V3, r: number): V3[] {
+  const out: V3[] = [], R = Math.ceil(r), lim = (r + 0.4) ** 2;
+  for (let y = -R; y <= R; y++) for (let z = -R; z <= R; z++) for (let x = -R; x <= R; x++)
+    if (x * x + y * y + z * z <= lim) out.push([c[0] + x, c[1] + y, c[2] + z]);
+  return out;
+}
+
+/** Gerade von a nach b ohne Lücken (jeder Schritt höchstens eins je Richtung) */
+export function lineCells(a: V3, b: V3): V3[] {
+  const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], n = Math.max(Math.abs(d[0]), Math.abs(d[1]), Math.abs(d[2]));
+  const out: V3[] = [];
+  for (let s = 0; s <= n; s++) {
+    const t = n ? s / n : 0;
+    out.push([Math.round(a[0] + d[0] * t), Math.round(a[1] + d[1] * t), Math.round(a[2] + d[2] * t)]);
+  }
+  return out;
+}
+
+/** Spiegelachse der Figur: Summe aus kleinstem und größtem i ihrer Blöcke (ohne Sockel), 0 bei leerer Figur */
+const axes = new WeakMap<BuildResult, number>();
+export function mirrorAxis(base: BuildResult, facing: Facing): number {
+  const hit = axes.get(base);
+  if (hit !== undefined) return hit;
+  let lo = Infinity, hi = -Infinity;
+  for (let y = base.origin[1]; y < base.H; y++) for (let z = 0; z < base.D; z++) for (let x = 0; x < base.W; x++) {
+    if (!base.grid[(y * base.D + z) * base.W + x]) continue;
+    const i = gridToFig(base, facing, [x, y, z])[0];
+    if (i < lo) lo = i;
+    if (i > hi) hi = i;
+  }
+  const axis = lo <= hi ? lo + hi : 0;
+  axes.set(base, axis);
+  return axis;
+}
+
+/** Stellen und ihr Spiegelbild quer zur Figur (links ↔ rechts), ohne doppelte */
+export function mirrored(R: BuildResult, facing: Facing, axis: number, cells: readonly V3[]): V3[] {
+  const seen = new Set<string>(), out: V3[] = [];
+  const add = (c: V3) => { const k = cellKey(c); if (!seen.has(k)) { seen.add(k); out.push(c); } };
+  for (const c of cells) {
+    add(c);
+    const f = gridToFig(R, facing, c);
+    add(figToGrid(R, facing, [axis - f[0], f[1], f[2]]));
+  }
+  return out;
+}

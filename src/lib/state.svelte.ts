@@ -1,6 +1,7 @@
 /* Gemeinsamer Zustand der Oberfläche */
 
 import { defaultSettings, loadSettings, switchAnimal, validAnimalState } from '../core/settings';
+import type { Subject } from '../core/types';
 import { library, readFile } from './templates.svelte';
 import { forget } from './brush.svelte';
 
@@ -19,25 +20,41 @@ export function resetSettings() {
   Object.assign(settings, defaultSettings(subject()));
 }
 
-/** Rückmeldung zur zuletzt geladenen Datei */
-export const fileStatus = $state<{ message: string; errors: string[]; notes: string[] }>({ message: '', errors: [], notes: [] });
+/** Rückmeldung zur zuletzt geladenen Datei; busy und stage für die Ladeanzeige */
+export const fileStatus = $state({
+  message: '', errors: [] as string[], notes: [] as string[],
+  busy: false, stage: '', name: '', size: 0,
+  /** Fehler groß anzeigen, bis man ihn wegklickt */
+  alert: false,
+});
 
-/** Vorlage oder Bauwerk laden und gleich anzeigen */
-export async function addFile(file: File) {
+/** Vorlage, Bauwerk oder 3D-Modell laden und gleich anzeigen. Gibt die neue Figur zurück oder null. */
+export async function addFile(file: File): Promise<Subject | null> {
   fileStatus.message = `„${file.name}“ wird gelesen …`;
   fileStatus.errors = [];
   fileStatus.notes = [];
-  const r = await readFile(file);
+  fileStatus.busy = true;
+  fileStatus.alert = false;
+  fileStatus.name = file.name;
+  fileStatus.size = file.size;
+  fileStatus.stage = '';
+  // der Anzeige Zeit geben, bevor das Lesen die Seite beschäftigt
+  const breathe = () => new Promise(r => setTimeout(r, 16));
+  await breathe();
+  const r = await readFile(file, stage => { fileStatus.stage = stage; });
+  fileStatus.busy = false;
   if (r.ok) {
     fileStatus.notes = r.notes;
     fileStatus.message = `„${r.def.name}“ ${r.replaced ? 'aktualisiert' : 'geladen'}.`;
     // gleiche Datei neu geladen: Auswahl an die neue Fassung anpassen
     if (settings.animal === r.def.id) validAnimalState(settings, r.def);
     else chooseAnimal(r.def.id);
-  } else {
-    fileStatus.message = `„${file.name}“ konnte nicht geladen werden:`;
-    fileStatus.errors = r.errors;
+    return r.def;
   }
+  fileStatus.message = `„${file.name}“ konnte nicht geladen werden:`;
+  fileStatus.errors = r.errors;
+  fileStatus.alert = true;
+  return null;
 }
 
 export function removeEntry(id: string) {

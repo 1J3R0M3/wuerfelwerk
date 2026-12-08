@@ -5,7 +5,7 @@
   import BlockOptions from './BlockOptions.svelte';
 
   /** Körperteile der aktuellen Figur: [Name, Standard-Block] */
-  let { roles, hint }: { roles: [string, string][]; hint: string } = $props();
+  let { roles, hint, open = false }: { roles: [string, string][]; hint: string; open?: boolean } = $props();
 
   const chosen = (label: string) => isBlock(settings.swaps[label]) ? settings.swaps[label] : '';
   const changed = $derived(roles.filter(([label]) => chosen(label)).length);
@@ -16,7 +16,7 @@
   }
 </script>
 
-<details class="grp swaps">
+<details class="grp swaps" {open}>
   <summary><span class="lbl">Blöcke selbst wählen</span><span class="count">{changed ? `${changed} geändert` : ''}</span></summary>
   <p class="hint">{hint}</p>
   <div class="swap-list">

@@ -3,7 +3,7 @@
  * Die Änderungen liegen in einem eigenen Speicher; „Alles zurücksetzen“ lässt sie stehen.
  */
 
-import { applyEdits, blockAt, editCell, shapeAt, shapeKey, type Edits, type ShapeAt, type V3 } from '../core/brush';
+import { applyEdits, blockAt, editCells, mirrorAxis, mirrored, shapeAt, shapeKey, type Edits, type ShapeAt, type V3 } from '../core/brush';
 import { History } from '../core/editor/history';
 import type { BuildResult, Facing } from '../core/types';
 import type { Built } from './builder.svelte';
@@ -20,6 +20,17 @@ export const BLOCK_TOOLS: [BlockTool, string, string, string][] = [
 ];
 export const isBlockTool = (t: Tool): t is BlockTool => t !== 'select';
 
+/** Form des Pinsels, wie in Voxel-Editoren: ein Block, Quader, Kugel oder Linie */
+export type BrushShape = 'block' | 'box' | 'sphere' | 'line';
+export const BRUSH_SHAPES: [BrushShape, string, string, string][] = [
+  ['block', 'Einzeln', 'Ein Block je Klick; Ziehen setzt mehrere in einer Ebene', 'P'],
+  ['box', 'Quader', 'Grundfläche ziehen, loslassen, mit der Maus die Höhe wählen, klicken', 'Q'],
+  ['sphere', 'Kugel', 'Von der Mitte aus ziehen: der Abstand ist der Radius', 'K'],
+  ['line', 'Linie', 'Von einem Block zum anderen ziehen', 'L'],
+];
+/** höchstens so viele Blöcke auf einmal */
+export const MAX_SHAPE_CELLS = 300_000;
+
 const KEY = 'tierstatue-pinsel-v1';
 
 interface Entry { at: ShapeAt; edits: Edits }
@@ -31,6 +42,9 @@ export const brush = $state({
   /** zuletzt benutztes Werkzeug außer der Pipette, dorthin geht es nach dem Aufnehmen zurück */
   last: 'add' as Exclude<Tool, 'pick'>,
   block: 'stone_bricks',
+  shape: 'block' as BrushShape,
+  /** links und rechts gleich bauen */
+  mirror: false,
   /** zählt hoch bei jeder Änderung am Verlauf, damit Knöpfe neu prüfen */
   rev: 0,
 });
@@ -72,6 +86,8 @@ export interface BrushCtx {
   base: BuildResult;
   edits: Edits;
   R: BuildResult;
+  /** Spiegelachse (kleinstes + größtes i der Figur): Tiere spiegeln an ihrer Mitte, Bauwerke an der Mitte der Datei; null = aus den Blöcken */
+  axis: number | null;
 }
 
 /** Ohne Ergebnis (Vorlage scheitert, Ersatz-Katze) gibt es keinen Pinsel */
@@ -79,7 +95,8 @@ export function brushCtx(b: Built): BrushCtx | null {
   if (b.error) return null;
   const at = shapeAt(b.def, b.st), key = shapeKey(at), id = b.def.id;
   const edits = store[id]?.[key]?.edits ?? {};
-  return { id, key, at, facing: b.st.facing, base: b.R, edits, R: applyEdits(b.R, edits, b.st.facing) };
+  const axis = b.def.kind === 'animal' ? 0 : b.def.kind === 'structure' ? b.def.W - 1 : null;
+  return { id, key, at, facing: b.st.facing, base: b.R, edits, R: applyEdits(b.R, edits, b.st.facing), axis };
 }
 
 /** Änderungen derselben Figur bei anderen Einstellungen (Größe, Optionen …) */
@@ -122,26 +139,41 @@ export function endStroke(ctx: BrushCtx): boolean {
   return changed;
 }
 
+/** Stellen samt Spiegelbild, wenn Spiegeln an ist */
+export function withMirror(ctx: BrushCtx, cells: V3[]): V3[] {
+  return brush.mirror ? mirrored(ctx.R, ctx.facing, ctx.axis ?? mirrorAxis(ctx.base, ctx.facing), cells) : cells;
+}
+
 /**
- * Werkzeug an einer Rasterstelle anwenden. Gibt true zurück, wenn sich etwas geändert hat.
- * Setzen nur auf leere Stellen, Malen und Entfernen nur auf vorhandene Blöcke.
+ * Werkzeug auf viele Stellen auf einmal anwenden (ein Schritt fürs Rückgängigmachen liegt beim Aufrufer).
+ * Setzen nur auf leere Stellen, Malen und Entfernen nur auf vorhandene Blöcke. true, wenn sich etwas geändert hat.
  */
-export function applyTool(ctx: BrushCtx, c: V3, tool: Tool = brush.tool): boolean {
-  const here = blockAt(ctx.R, c);
-  if (tool === 'select') return false;
-  if (tool === 'pick') {
-    if (here) pick(here);
-    return false;
+export function applyCells(ctx: BrushCtx, cells: V3[], tool: Tool = brush.tool): boolean {
+  if (tool === 'select' || tool === 'pick') return false;
+  const id = tool === 'erase' ? null : brush.block;
+  const ops: [V3, string | null][] = [];
+  for (const c of withMirror(ctx, cells).slice(0, MAX_SHAPE_CELLS)) {
+    const here = blockAt(ctx.R, c);
+    if (tool === 'add' ? !here : here) ops.push([c, id]);
   }
-  if (tool === 'add' && here) return false;
-  if (tool !== 'add' && !here) return false;
-  const next = editCell(ctx.edits, ctx.base, ctx.R, ctx.facing, c, tool === 'erase' ? null : brush.block);
+  if (!ops.length) return false;
+  const next = editCells(ctx.edits, ctx.base, ctx.R, ctx.facing, ops);
   if (next === ctx.edits) return false;
   write(ctx, next);
   // für weitere Blöcke im selben Strich, bevor die Seite neu rechnet
   ctx.edits = next;
   ctx.R = applyEdits(ctx.base, next, ctx.facing);
   return true;
+}
+
+/** Werkzeug an einer Rasterstelle anwenden; die Pipette nimmt den Block auf. true, wenn sich etwas geändert hat. */
+export function applyTool(ctx: BrushCtx, c: V3, tool: Tool = brush.tool): boolean {
+  if (tool === 'pick') {
+    const here = blockAt(ctx.R, c);
+    if (here) pick(here);
+    return false;
+  }
+  return applyCells(ctx, [c], tool);
 }
 
 export function pick(id: string) {

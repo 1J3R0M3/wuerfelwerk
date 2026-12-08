@@ -4,7 +4,7 @@ import type { Family } from '../core/blocks';
 import { EYES } from '../core/eyes';
 import { isBlock } from '../core/blocks';
 import { blockInfo } from '../core/blockinfo';
-import { MESH_BLOCK, MESH_ROLE } from '../core/mesh';
+import { meshGroupBlock } from '../core/mesh';
 import type { BuildResult, Facing, Settings, Subject } from '../core/types';
 
 export const FAMILY_OPTIONS: [Family, string][] = [['concrete', 'Beton'], ['wool', 'Wolle'], ['terracotta', 'Keramik']];
@@ -32,7 +32,11 @@ export function lookSummary(def: Subject, s: Settings, R: BuildResult): string {
   const swapped = R.roles.filter(([l]) => isBlock(s.swaps[l])).length;
   const swaps = swapped ? `${swapped} ${swapped === 1 ? 'Block' : 'Blöcke'} getauscht` : '';
   if (def.kind === 'structure') return swaps || 'Originalblöcke';
-  if (def.kind === 'mesh') return swaps ? `Figur aus ${blockInfo(s.swaps[MESH_ROLE]).de}` : `Figur aus ${blockInfo(MESH_BLOCK).de}`;
+  if (def.kind === 'mesh') {
+    if (def.groups.length > 1) return [`${def.groups.length} ${def.groups.some(g => g.rgb) ? 'Farben' : 'Teile'}`, label(FAMILY_OPTIONS, s.family), swaps].filter(Boolean).join(' · ');
+    const g = def.groups[0], id = isBlock(s.swaps[g.name]) ? s.swaps[g.name] : meshGroupBlock(g, s.family);
+    return `Figur aus ${blockInfo(id).de}`;
+  }
   return [def.coats[s.coat]?.name, `Augen ${label(EYES, s.eyes)}`, label(FAMILY_OPTIONS, s.family), swaps].filter(Boolean).join(' · ');
 }
 

@@ -17,7 +17,7 @@ import type { TemplateJSON } from '../core/template/format';
 import { validateTemplate } from '../core/template/validate';
 import type { AnimalDef } from '../core/types';
 import { download } from './download';
-import { chooseAnimal } from './state.svelte';
+import { addFile, chooseAnimal, settings } from './state.svelte';
 import { library } from './templates.svelte';
 import { brush, redo as blockRedo, setTool, undo as blockUndo, type BrushCtx } from './brush.svelte';
 
@@ -38,6 +38,8 @@ export const editor = $state({
   open: false,
   /** Bauwerk oder 3D-Modell, dessen Blöcke bearbeitet werden; null: die Vorlage in doc */
   subject: null as string | null,
+  /** Begrüßung im Editor: frisch geladenes 3D-Modell oder neues Bauwerk */
+  hello: null as 'model' | 'build' | null,
   doc: null as TemplateJSON | null,
   editing: null as string | null,
   sel: null as Sel | null,
@@ -147,13 +149,30 @@ export function resume() {
 }
 
 /** Blöcke eines Bauwerks oder 3D-Modells bearbeiten; die Vorlage im Entwurf bleibt unberührt */
-export function openSubject(id: string) {
+export function openSubject(id: string, hello: 'model' | 'build' | null = null) {
   editor.subject = id;
   editor.layer = null;
+  editor.hello = hello;
   if (brush.tool === 'select') setTool('add');
   resetOrder();
   syncHistory();
   editor.open = true;
+}
+
+/** Datei laden. 3D-Modelle öffnen danach gleich im Editor, um Höhe, Ausrichtung und Blöcke einzustellen. */
+export async function loadFile(file: File) {
+  const d = await addFile(file);
+  if (d?.kind === 'mesh') openSubject(d.id, 'model');
+}
+
+/** Neues, leeres Bauwerk anlegen und im Editor öffnen */
+export function newBuild() {
+  const d = library.newBuild();
+  chooseAnimal(d.id);
+  // Eigene Bauwerke beginnen auf leerer Fläche: kein Sockel (lässt sich unter Einstellungen wieder einschalten)
+  settings.pedestal = false;
+  setTool('add');
+  openSubject(d.id, 'build');
 }
 
 export function hasDraft() {
@@ -163,6 +182,7 @@ export function hasDraft() {
 export function close() {
   editor.open = false;
   editor.subject = null;
+  editor.hello = null;
   persist();
 }
 

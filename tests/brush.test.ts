@@ -145,3 +145,86 @@ describe('Strahl', () => {
     expect(groundCell([0, 10, 0], [0, 1, 0])).toBeNull();
   });
 });
+
+import { boxCells, editCells, lineCells, mirrorAxis, mirrored, sphereCells } from '../src/core/brush';
+import { blockPattern, patternAtlas, patternIndex, PATTERN_COUNT, TEX } from '../src/core/textures';
+import type { StructureDef } from '../src/core/types';
+
+describe('Pinselformen', () => {
+  it('Quader, Kugel und Linie', () => {
+    expect(boxCells([2, 0, 2], [0, 1, 0])).toHaveLength(18);
+    expect(sphereCells([0, 0, 0], 0)).toEqual([[0, 0, 0]]);
+    const ball = sphereCells([0, 5, 0], 3);
+    expect(ball.length).toBeGreaterThan(100);
+    expect(ball.every(c => Math.hypot(c[0], c[1] - 5, c[2]) <= 3.4)).toBe(true);
+    const line = lineCells([0, 0, 0], [5, 2, -3]);
+    expect(line[0]).toEqual([0, 0, 0]);
+    expect(line.at(-1)).toEqual([5, 2, -3]);
+    for (let i = 1; i < line.length; i++) expect(Math.max(...line[i].map((v, a) => Math.abs(v - line[i - 1][a])))).toBe(1);
+  });
+
+  it('setzt viele Blöcke in einem Schritt und spiegelt quer zur Figur', () => {
+    for (const f of ['N', 'E'] as Facing[]) {
+      const R = build({ facing: f, pedestal: false });
+      const top = R.H; // über der Figur ist alles frei
+      const cells = boxCells([0, top, 0], [2, top, 0]);
+      const edits = editCells({}, R, R, f, cells.map(c => [c, 'gold_block'] as const));
+      expect(Object.keys(edits)).toHaveLength(3);
+      const R2 = applyEdits(R, edits, f);
+      expect(R2.total).toBe(R.total + 3);
+      // nichts zu tun: dieselben Änderungen zurück
+      expect(editCells(edits, R, R2, f, cells.map(c => [c, 'gold_block'] as const))).toBe(edits);
+
+      const axis = mirrorAxis(R, f), m = mirrored(R, f, axis, [cells[0]]);
+      expect(m).toHaveLength(2);
+      const a = gridToFig(R, f, m[0]), b = gridToFig(R, f, m[1]);
+      expect(a[0] + b[0]).toBe(axis);
+      expect(a[1]).toBe(b[1]);
+    }
+    // Achse aus den Blöcken: kleinstes plus größtes i
+    const R = build({ pedestal: false });
+    let lo = Infinity, hi = -Infinity;
+    for (let y = 0; y < R.H; y++) for (let z = 0; z < R.D; z++) for (let x = 0; x < R.W; x++)
+      if (R.grid[(y * R.D + z) * R.W + x]) { const i = gridToFig(R, 'N', [x, y, z])[0]; lo = Math.min(lo, i); hi = Math.max(hi, i); }
+    expect(mirrorAxis(R, 'N')).toBe(lo + hi);
+  });
+});
+
+describe('Eigenes Bauwerk', () => {
+  it('startet leer und wächst mit dem Pinsel', () => {
+    const own: StructureDef = {
+      kind: 'structure', id: 'eigen-test', name: 'Haus', format: 'own', fileName: 'Haus', bytes: new Uint8Array(),
+      W: 1, H: 1, D: 1, palette: [''], data: new Uint16Array(1), blockCount: 0, warnings: [],
+    };
+    for (const pedestal of [false, true]) {
+      const s = { ...buildInput(defaultSettings(cat)), animal: own.id, pedestal };
+      const R = buildStatue(own, s);
+      expect(R.total).toBe(pedestal ? R.counts[s.pedMat] : 0);
+      const cells = boxCells([0, R.origin[1], 0], [3, R.origin[1] + 2, 3]);
+      const R2 = applyEdits(R, editCells({}, R, R, 'N', cells.map(c => [c, 'oak_planks'] as const)), 'N');
+      expect(R2.counts.oak_planks).toBe(48);
+    }
+  });
+});
+
+describe('Texturen', () => {
+  it('ordnet Blöcken passende Muster zu', () => {
+    expect(blockPattern('stone_bricks')).toBe(patternIndex('stoneBricks'));
+    expect(blockPattern('bricks')).toBe(patternIndex('bricks'));
+    expect(blockPattern('oak_planks')).toBe(patternIndex('planks'));
+    expect(blockPattern('red_wool')).toBe(patternIndex('wool'));
+    expect(blockPattern('red_concrete')).toBe(patternIndex('concrete'));
+    expect(blockPattern('gold_block')).toBe(patternIndex('metal'));
+    expect(blockPattern('oak_stairs[facing=north]')).toBe(patternIndex('plain'));
+    expect(blockPattern('create:shaft')).toBe(patternIndex('plain'));
+  });
+  it('baut den Atlas mit allen Mustern', () => {
+    const a = patternAtlas();
+    expect(a.length).toBe(TEX * TEX * PATTERN_COUNT);
+    // jedes Muster liegt um die Blockfarbe herum, nicht ganz schwarz oder weiß
+    let sum = 0;
+    for (const v of a) sum += v;
+    expect(sum / a.length).toBeGreaterThan(100);
+    expect(sum / a.length).toBeLessThan(150);
+  });
+});
