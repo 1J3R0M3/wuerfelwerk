@@ -79,6 +79,7 @@ src/
     import/        .schem, .litematic, .nbt und .vox einlesen
     mesh/          3D-Modelle (.stl, .obj, .3mf, ZIP) einlesen und in Blöcke umrechnen
     textures.ts    eigene 16×16-Pixelmuster für die Blöcke in der Vorschau
+    palette.ts     eigene Block-Palette (Liste prüfen, verschieben, blättern)
     zip.ts         ZIP-Archive lesen (für .3mf und MakerWorld-Downloads)
     nbt.ts         NBT lesen und schreiben
     export.ts      .schem, .litematic und .nbt schreiben
@@ -126,6 +127,10 @@ Voxel-Editoren wie MagicaVoxel und Goxel an (nur die Ideen, kein Code). Derselbe
 - **Formen** für Setzen, Malen und Entfernen: Einzeln (`P`), Quader (`Q`: Grundfläche ziehen, loslassen, Höhe mit der
   Maus wählen, klicken), Kugel (`K`: von der Mitte aus ziehen) und Linie (`L`). `Esc` bricht ab. **Spiegeln** (`X`)
   baut links und rechts gleich. Den Block wählt man unten links aus Kacheln mit Pixelmuster, mit Suche.
+- **Eigene Palette** wie in GIMP, links unter dem Pinselblock: die Blöcke, die man gerade verwendet. „+“ legt den
+  Pinselblock hinein, in der Blockauswahl geht das per Rechtsklick, mit dem Stern oder indem man die Kachel nach links
+  in die Palette zieht („alle in die Palette“ übernimmt die Blöcke der Figur). Ziehen ordnet um, Rechtsklick entfernt,
+  `,` und `.` blättern durch. Die Palette bleibt im Browser gespeichert und gilt für alle Figuren.
 - **Eigene Figuren bauen** aus Kugeln, Klötzen, Röhren und Spitzen (Knöpfe „Eigene Figur bauen“ oder „Als Vorlage
   nehmen“ im Reiter „Figur“). Hier gibt es zusätzlich das Werkzeug „Wählen“ (`V`); neue Teile kommen aus dem Reiter „Teile“.
 

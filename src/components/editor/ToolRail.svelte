@@ -3,9 +3,12 @@
    * Werkzeugleiste links im Editor, aufgebaut wie in Voxel-Editoren:
    * Werkzeug (Setzen, Malen, Entfernen, Pipette) × Pinselform (Einzeln, Quader, Kugel, Linie), dazu Spiegeln
    * und der Pinselblock. Bei Tier-Vorlagen kommt „Wählen“ für die Grundformen dazu.
+   * Darunter die eigene Palette wie in GIMP: Klick wählt, Ziehen ordnet um, Rechtsklick entfernt,
+   * Kacheln aus der Blockauswahl lassen sich hineinziehen.
    */
   import { blockInfo } from '../../core/blockinfo';
-  import { BLOCK_TOOLS, brush, BRUSH_SHAPES, isBlockTool, setTool, type BrushShape, type Tool } from '../../lib/brush.svelte';
+  import { BLOCK_TOOLS, brush, BRUSH_SHAPES, isBlockTool, setTool, useBlock, type BrushShape, type Tool } from '../../lib/brush.svelte';
+  import { addToPalette, DRAG_TYPE, inPalette, moveInPalette, palette, removeFromPalette } from '../../lib/palette.svelte';
   import { editor } from '../../lib/editor.svelte';
   import BlockPicker from './BlockPicker.svelte';
   import BlockTile from './BlockTile.svelte';
@@ -38,6 +41,25 @@
     if (!isBlockTool(brush.tool) || brush.tool === 'pick') choose('add');
   }
   const shapesOff = $derived(!isBlockTool(brush.tool) || brush.tool === 'pick');
+
+  /* Ziehen in der Palette: wohin die Kachel fällt (Index vor dem Verschieben) */
+  let dropAt = $state<number | null>(null);
+  function over(e: DragEvent, i: number) {
+    if (!e.dataTransfer?.types.includes(DRAG_TYPE)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    e.dataTransfer.dropEffect = 'move';
+    dropAt = i;
+  }
+  function drop(e: DragEvent, i: number) {
+    const id = e.dataTransfer?.getData(DRAG_TYPE);
+    dropAt = null;
+    if (!id) return;
+    e.preventDefault();
+    e.stopPropagation();
+    moveInPalette(id, i);
+  }
+  const has = $derived(inPalette(brush.block));
 </script>
 
 <nav class="rail float" aria-label="Werkzeuge">
@@ -71,5 +93,22 @@
     aria-expanded={picker} onclick={() => (picker = !picker)}>
     <BlockTile id={brush.block} size={26} /><span>Block</span>
   </button>
+  <div class="rail-lbl">Palette</div>
+  <div class="rail-pal" role="group" aria-label="Meine Palette"
+    ondragover={e => over(e, palette.ids.length)} ondrop={e => drop(e, palette.ids.length)} ondragleave={() => (dropAt = null)}>
+    {#each palette.ids as id, i (id)}
+      <button type="button" class="pal-sw" class:on={brush.block === id} class:drop={dropAt === i}
+        draggable="true" title="{blockInfo(id).de} · Ziehen ordnet um, Rechtsklick entfernt" aria-label={blockInfo(id).de}
+        aria-pressed={brush.block === id} onclick={() => useBlock(id)}
+        oncontextmenu={e => { e.preventDefault(); removeFromPalette(id); }}
+        ondragstart={e => { e.dataTransfer?.setData(DRAG_TYPE, id); if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move'; }}
+        ondragover={e => over(e, i)} ondrop={e => drop(e, i)} ondragend={() => (dropAt = null)}>
+        <BlockTile {id} size={22} />
+      </button>
+    {/each}
+    <button type="button" class="pal-sw pal-add" class:drop={dropAt === palette.ids.length} disabled={has}
+      title={has ? 'Der Pinselblock ist schon in der Palette' : `${blockInfo(brush.block).de} in die Palette legen`}
+      aria-label="Pinselblock in die Palette legen" onclick={() => addToPalette([brush.block])}>+</button>
+  </div>
 </nav>
 {#if picker}<BlockPicker {used} onclose={() => (picker = false)} />{/if}

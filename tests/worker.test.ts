@@ -49,7 +49,7 @@ describe('Worker-Kern', () => {
       expect(r.error).toBeNull();
       same(r.R, buildStatue(BUILTIN[st.animal], st));
     });
-  });
+  }, 20_000); // baut 60 Statuen: allein gut 2 s, neben den anderen Testdateien auch mal über 5 s
 
   it('eigene Vorlage: einmal mit Inhalt, danach reicht der Schlüssel', () => {
     const loaded = loadTemplate(pig);

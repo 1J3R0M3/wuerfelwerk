@@ -16,10 +16,11 @@
   import type { Env } from '../../core/template/expr';
   import type { PartJSON, SpotJSON } from '../../core/template/format';
   import {
-    applyCells, applyTool, beginStroke, BLOCK_TOOLS, brush, BRUSH_SHAPES, endStroke, isBlockTool, MAX_SHAPE_CELLS, setTool, withMirror,
+    applyCells, applyTool, beginStroke, BLOCK_TOOLS, brush, BRUSH_SHAPES, endStroke, isBlockTool, MAX_SHAPE_CELLS, setTool, useBlock, withMirror,
     type BlockTool, type BrushCtx, type BrushShape,
   } from '../../lib/brush.svelte';
   import { commit, duplicate, editor, noteBlocks, redo, remove, reorder, undo, type ViewName } from '../../lib/editor.svelte';
+  import { stepPalette } from '../../lib/palette.svelte';
   import { readTheme } from '../../render/canvas';
   import type { Camera, EditorScene, Pick } from '../../render/editor3d';
   import type { BrushCursor } from '../../render/scene3d';
@@ -456,6 +457,7 @@
     else if (!ctrl && lk === 'i') chooseTool('pick');
     else if (!ctrl && !e.altKey && BRUSH_SHAPES.some(b => b[3].toLowerCase() === lk)) chooseShape(BRUSH_SHAPES.find(b => b[3].toLowerCase() === lk)![0]);
     else if (!ctrl && lk === 'x') brush.mirror = !brush.mirror;
+    else if (!ctrl && !e.altKey && (k === ',' || k === '.')) { const id = stepPalette(brush.block, k === '.' ? 1 : -1); if (id) useBlock(id); }
     else if (!ctrl && (k === 'PageUp' || k === 'PageDown') && R && !showShapes) stepLayer(k === 'PageUp' ? 1 : -1);
     else done = false;
     if (done) e.preventDefault();
@@ -544,7 +546,10 @@
           <dt>Alt + ↑ / ↓</dt><dd>Teil in der Liste nach oben / unten</dd>
         {/if}
         <dt>S · M · E · I</dt><dd>Setzen, Malen, Entfernen, Pipette</dd>
+        <dt>P · Q · K · L</dt><dd>Einzeln, Quader, Kugel, Linie (Esc bricht ab)</dd>
+        <dt>X</dt><dd>Spiegeln ein / aus</dd>
         <dt>Alt + Klick</dt><dd>Block aufnehmen</dd>
+        <dt>, · .</dt><dd>voriger / nächster Block der Palette</dd>
         <dt>Bild↑ / Bild↓</dt><dd>Ebenen zeigen (Blöcke)</dd>
         <dt>Strg + Z / Y</dt><dd>rückgängig / wiederholen</dd>
         <dt>1 – 4 · F{blocksOnly ? '' : ' · B'}</dt><dd>Ansichten · einpassen{blocksOnly ? '' : ' · Formen/Blöcke'}</dd>

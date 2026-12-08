@@ -186,6 +186,12 @@ export function setTool(t: Tool) {
   if (t !== 'pick') brush.last = t;
 }
 
+/** Pinselblock wählen (Palette, Blockauswahl). Mit der Pipette in der Hand geht es zum letzten Werkzeug zurück. */
+export function useBlock(id: string) {
+  brush.block = id;
+  if (brush.tool === 'pick') setTool(brush.last);
+}
+
 function restore(ctx: BrushCtx, s: string | null) {
   if (s === null) return;
   write(ctx, JSON.parse(s) as Edits);

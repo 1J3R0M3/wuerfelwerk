@@ -43,6 +43,7 @@ In der Ansicht:
 | `V`, `S`, `M`, `E`, `I` | Wählen, Setzen, Malen, Entfernen, Pipette |
 | `P`, `Q`, `K`, `L` | Form: Einzeln, Quader, Kugel, Linie (`Esc` bricht ab) |
 | `X` | Spiegeln ein und aus |
+| `,` / `.` | voriger / nächster Block der eigenen Palette |
 | `Alt`+Klick | Block aufnehmen |
 | `Bild↑` / `Bild↓` | obere Ebenen aus- und einblenden (bei Blöcken) |
 | `1`–`4`, `F`, `B` | 3D/Vorne/Seite/Oben, alles zeigen, Blöcke ↔ Formen |
