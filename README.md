@@ -1,6 +1,6 @@
 # Würfelwerk – Bauvorlagen für Minecraft
 
-Browser-Tool, das Tierstatuen (Katze, Kuh), eigene Figuren aus der Werkstatt und Figuren aus 3D-Modellen (`.stl`, `.obj`) als Minecraft-Bauplan erzeugt: 3D-Vorschau auf Flachland, Ebenenplan,
+Browser-Tool, das Tierstatuen (Katze, Kuh), eigene Figuren aus dem Editor und Figuren aus 3D-Modellen (`.stl`, `.obj`) als Minecraft-Bauplan erzeugt: 3D-Vorschau auf Flachland, Ebenenplan,
 Materialliste und `fill`/`setblock`-Befehle. Gebaut mit Vite, Svelte 5 und TypeScript.
 
 Die Berechnung läuft in einem Web Worker, die Seite bleibt also auch bei großen Statuen bedienbar. Die 3D-Vorschau
@@ -73,7 +73,7 @@ src/
   templates/     mitgelieferte Tiere als JSON-Vorlagen (Katze, Kuh)
   core/          reine Logik ohne Oberfläche, gut testbar
     template/      Vorlagenformat, Formel-Parser, Prüfung, Übersetzung
-    editor/        Werkstatt: Vorlage bearbeiten, Anfasser, Rückgängig
+    editor/        Editor: Vorlage bearbeiten, Anfasser, Rückgängig
     import/        .schem, .litematic, .nbt und .vox einlesen
     mesh/          3D-Modelle (.stl, .obj) einlesen und in Blöcke umrechnen
     nbt.ts         NBT lesen und schreiben
@@ -88,7 +88,7 @@ src/
     materials.ts   Materialliste
     settings.ts    Standardwerte, Prüfen gespeicherter Werte
   worker/        Web Worker für die Rasterberechnung (handler.ts ist der testbare Kern)
-  render/        Zeichnen: 3D mit Three.js (scene3d.ts, Netze in mesh.ts, Werkstatt in editor3d.ts), Canvas-Ersatz (iso.ts), Ebenenplan
+  render/        Zeichnen: 3D mit Three.js (scene3d.ts, Netze in mesh.ts, Editor in editor3d.ts), Canvas-Ersatz (iso.ts), Ebenenplan
   components/    Svelte-Oberfläche
   lib/           gemeinsamer Zustand, Worker-Anbindung, Vorlagen-Bibliothek, Zwischenablage
 tests/           Vitest
@@ -101,19 +101,25 @@ legacy/          alte Einzeldatei, dient als Referenz für den Vergleichstest
 
 Fertige Bauwerke aus WorldEdit (`.schem`), Litematica (`.litematic`), Strukturblöcken (`.nbt`) und MagicaVoxel (`.vox`)
 lassen sich laden, drehen und mit eigenen Blöcken versehen. 3D-Modelle (`.stl` aus dem 3D-Druck, `.obj`) werden in
-einer wählbaren Höhe in Blöcke umgerechnet. Details: [docs/IMPORT.md](docs/IMPORT.md).
+einer wählbaren Höhe in Blöcke umgerechnet; dafür gibt es oben im Reiter „Figur“ den Knopf **„3D-Modell laden“**.
+Alle anderen Dateien lädt man im Reiter „Dateien“ oder zieht sie auf die Seite. Details: [docs/IMPORT.md](docs/IMPORT.md).
 
-## Block-Pinsel
+## Editor
 
-Mit dem Knopf **„Pinsel“** in der Modell-Karte lassen sich einzelne Blöcke des fertigen Bauplans setzen, übermalen,
-entfernen oder mit der Pipette aufnehmen, in der 3D-Ansicht oder Feld für Feld im Ebenenplan. Das geht bei Tieren,
-eigenen Figuren, importierten Bauwerken und 3D-Modellen. Ebenenplan, Materialliste, Befehle und Export zeigen das
-Ergebnis. Rechte Maustaste dreht die Ansicht, `1`–`4` wechselt das Werkzeug, `Alt`+Klick nimmt einen Block auf,
-`Strg+Z`/`Strg+Y` macht rückgängig bzw. wiederholt.
+Der Knopf **„Bearbeiten“** in der Modell-Karte öffnet den Editor im Vollbild: die 3D-Ansicht über das ganze Fenster,
+links die Werkzeuge, rechts eine Leiste mit Reitern, unten Ansicht und Ebenen. Derselbe Editor dient für zwei Dinge:
 
-Die Änderungen bleiben im Browser gespeichert und gehören zur Figur, nicht zum Bildausschnitt: Blickrichtung, Sockel,
-Hohlbau und Blockwahl lassen sie an ihrem Platz. Größe, Breite, Länge, Kopfgröße und Optionen formen die Figur neu;
-dafür gibt es jeweils eigene Änderungen, und die Seite bietet an, zu den Einstellungen mit Änderungen zurückzuwechseln.
+- **Blöcke nachbessern** bei Tieren, importierten Bauwerken und 3D-Modellen: einzelne Blöcke setzen (`S`), übermalen
+  (`M`), entfernen (`E`) oder mit der Pipette aufnehmen (`I`, auch `Alt`+Klick). Ziehen mit „Setzen“ legt mehrere Blöcke
+  in einer Ebene. Der Ebenen-Regler (`Bild↑`/`Bild↓`) blendet obere Ebenen aus, so kommt man auch ins Innere.
+- **Eigene Figuren bauen** aus Kugeln, Klötzen, Röhren und Spitzen (Knöpfe „Eigene Figur bauen“ oder „Als Vorlage
+  nehmen“ im Reiter „Figur“). Hier gibt es zusätzlich das Werkzeug „Wählen“ (`V`) und die Formen links in der Leiste.
+
+`Strg+Z`/`Strg+Y` macht Formen und Blöcke gemeinsam rückgängig. Ebenenplan, Materialliste, Befehle und Export zeigen das
+Ergebnis. Die Block-Änderungen bleiben im Browser gespeichert und gehören zur Figur, nicht zum Bildausschnitt:
+Blickrichtung, Sockel, Hohlbau und Blockwahl lassen sie an ihrem Platz. Größe, Breite, Länge, Kopfgröße und Optionen
+formen die Figur neu; dafür gibt es jeweils eigene Änderungen, und die Seite bietet an, zu den Einstellungen mit
+Änderungen zurückzuwechseln.
 
 ## Export
 
@@ -132,9 +138,9 @@ Neuere Minecraft-Versionen rechnen Blocknamen bei Bedarf selbst um.
 
 ## Eigene Tiere
 
-Eigene Figuren baut man direkt auf der Seite in der **Werkstatt** (Knopf „Eigene Figur bauen“ oder „Als Vorlage nehmen“):
+Eigene Figuren baut man direkt auf der Seite im **Editor** (Knopf „Eigene Figur bauen“ oder „Als Vorlage nehmen“):
 Formen in die 3D-Ansicht setzen, ziehen, an den Anfassern vergrößern, Farben und Varianten einstellen, dann „Übernehmen“.
-Wie das geht, steht in [docs/VORLAGEN.md](docs/VORLAGEN.md#werkstatt).
+Wie das geht, steht in [docs/VORLAGEN.md](docs/VORLAGEN.md#editor).
 
 Jedes Tier ist eine JSON-Vorlage. Im Tool lädt man sie im Reiter „Dateien“ oder zieht die Datei auf die Seite.
 Das Format ist in [docs/VORLAGEN.md](docs/VORLAGEN.md) beschrieben, ein Beispiel liegt in

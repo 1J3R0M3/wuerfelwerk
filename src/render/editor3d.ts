@@ -8,15 +8,15 @@
 
 import {
   AmbientLight, BoxGeometry, BufferAttribute, BufferGeometry, CircleGeometry, Color, CylinderGeometry, DirectionalLight, DoubleSide,
-  GridHelper, Group, LineBasicMaterial, Mesh, MeshBasicMaterial, MeshLambertMaterial, Object3D, OrthographicCamera, Quaternion, Raycaster,
-  Scene, SphereGeometry, Vector2, Vector3, WebGLRenderer, type Material,
+  EdgesGeometry, GridHelper, Group, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, MeshLambertMaterial, Object3D,
+  OrthographicCamera, Quaternion, Raycaster, Scene, SphereGeometry, Vector2, Vector3, WebGLRenderer, type Material,
 } from 'three';
 import type { NumPart, NumSpot, V3 } from '../core/editor/doc';
 import type { Handle } from '../core/editor/handles';
 import type { BuildResult } from '../core/types';
 import { parseColor, type Theme } from './canvas';
 import { statueMesh } from './mesh';
-import { geometry, rgb01, voxelMaterial } from './scene3d';
+import { geometry, rgb01, voxelMaterial, type BrushCursor } from './scene3d';
 
 export interface PartView { n: NumPart | null; mirror: boolean; color: string; active: boolean }
 export interface SpotView { kind: 'eye' | 'nose'; i: number; s: NumSpot }
@@ -38,6 +38,12 @@ export interface EditorInput {
   cam: Camera;
   /** Größe der Figur für den Maßstab der Ansicht */
   radius: number;
+  /** Block-Pinsel: Vorschau, wo ein Block entsteht, übermalt wird oder verschwindet */
+  cursor?: BrushCursor | null;
+  /** nur bis zu dieser Ebene zeigen; null: alle */
+  layer?: number | null;
+  /** von schwebenden Leisten verdeckte Ränder in Pixeln: die Figur steht in der Mitte der freien Fläche */
+  pad?: { l: number; r: number; t: number; b: number };
 }
 
 export type Pick =
@@ -50,10 +56,14 @@ export interface EditorScene {
   pick(px: number, py: number): Pick | null;
   /** Punkt auf der Ebene durch p, die zur Kamera zeigt; px/py in CSS-Pixeln */
   onViewPlane(px: number, py: number, p: V3): V3;
+  /** Strahl unter einem Bildpunkt in Rasterkoordinaten der zuletzt gezeigten Blöcke (Block x reicht von x bis x+1) */
+  gridRay(px: number, py: number): { o: V3; d: V3 };
   /** Pixel je Modelleinheit */
   readonly scale: number;
   dispose(): void;
 }
+
+const ERASE = '#e5484d';
 
 /* ---------- Formen als Dreiecksnetze ---------- */
 
@@ -147,20 +157,27 @@ export function createEditorScene(canvas: HTMLCanvasElement): EditorScene | null
 
   const voxMat = voxelMaterial(), voxels = new Mesh(new BufferGeometry(), voxMat);
   const voxGroup = new Group();
-  voxGroup.add(voxels);
+  // Pinsel-Vorschau im Raster: durchscheinender Block mit Kanten
+  const box = new BoxGeometry(1, 1, 1), ghostMat = new MeshBasicMaterial({ transparent: true, depthWrite: false }), lineMat = new LineBasicMaterial();
+  const ghost = new Mesh(box, ghostMat), lines = new LineSegments(new EdgesGeometry(box), lineMat);
+  ghost.renderOrder = lines.renderOrder = 4;
+  voxGroup.add(voxels, ghost, lines);
   const shapes = new Group(), spots = new Group(), handles = new Group();
   let grid = new GridHelper(40, 40);
   scene.add(grid, voxGroup, shapes, spots, handles);
 
-  let lastR: BuildResult | null = null, lastShapes = '', lastSpots = '', lastHandles = '', lastGrid = '';
+  let lastR: BuildResult | null = null, lastLayer = -2, lastShapes = '', lastSpots = '', lastHandles = '', lastGrid = '';
   let pxPerUnit = 1, cw = 1, ch = 1;
 
-  function setCamera(c: Camera, radius: number, w: number, h: number) {
-    pxPerUnit = Math.min(w, h) * 0.42 / Math.max(2, radius) * c.zoom;
-    camera.left = -w / 2 / pxPerUnit;
-    camera.right = w / 2 / pxPerUnit;
-    camera.top = h / 2 / pxPerUnit;
-    camera.bottom = -h / 2 / pxPerUnit;
+  function setCamera(c: Camera, radius: number, w: number, h: number, pad = { l: 0, r: 0, t: 0, b: 0 }) {
+    const fw = Math.max(120, w - pad.l - pad.r), fh = Math.max(120, h - pad.t - pad.b);
+    // Mitte der freien Fläche gegenüber der Bildmitte
+    const sx = (pad.r - pad.l) / 2, sy = (pad.t - pad.b) / 2;
+    pxPerUnit = Math.min(fw, fh) * 0.42 / Math.max(2, radius) * c.zoom;
+    camera.left = (-w / 2 + sx) / pxPerUnit;
+    camera.right = (w / 2 + sx) / pxPerUnit;
+    camera.top = (h / 2 + sy) / pxPerUnit;
+    camera.bottom = (-h / 2 + sy) / pxPerUnit;
     camera.updateProjectionMatrix();
     const t = new Vector3(...c.target), cp = Math.cos(c.pitch), sp = Math.sin(c.pitch);
     if (c.top) {
@@ -254,15 +271,29 @@ export function createEditorScene(canvas: HTMLCanvasElement): EditorScene | null
 
     draw(inp, th, w, h) {
       cw = w; ch = h;
-      setCamera(inp.cam, inp.radius, w, h);
+      setCamera(inp.cam, inp.radius, w, h, inp.pad);
       const accent = th.accent || '#e67e22';
 
       // Blöcke in Modelleinheiten: Gitterblock g → Modell (g − Ursprung − ½) · Blockgröße (x), (g − Ursprung) · Blockgröße (y, z)
       voxGroup.visible = !inp.shapes && !!inp.R;
-      if (inp.R && inp.R !== lastR) {
+      const layer = inp.layer ?? -1;
+      if (inp.R && (inp.R !== lastR || layer !== lastLayer)) {
         voxels.geometry.dispose();
-        voxels.geometry = geometry(statueMesh(inp.R));
+        voxels.geometry = geometry(layer >= 0 ? statueMesh(inp.R, layer, true) : statueMesh(inp.R));
         lastR = inp.R;
+        lastLayer = layer;
+      }
+      const cur = inp.cursor;
+      ghost.visible = lines.visible = !!cur;
+      if (cur) {
+        const grow = cur.kind === 'add' ? 1 : 1.06;
+        ghost.position.set(cur.cell[0] + 0.5, cur.cell[1] + 0.5, cur.cell[2] + 0.5);
+        ghost.scale.setScalar(grow);
+        ghostMat.color = new Color(cur.kind === 'erase' ? ERASE : cur.hex);
+        ghostMat.opacity = cur.kind === 'erase' ? 0.4 : 0.6;
+        lines.position.copy(ghost.position);
+        lines.scale.setScalar(grow + 0.01);
+        lineMat.color = css(cur.kind === 'erase' ? ERASE : accent, '#e67e22');
       }
       if (inp.R) {
         const [ox, oy, oz] = inp.R.origin, s = inp.step;
@@ -321,6 +352,11 @@ export function createEditorScene(canvas: HTMLCanvasElement): EditorScene | null
       return { type: 'part', i: u.part, mirrored: u.mirrored, point };
     },
 
+    gridRay(px, py) {
+      const r = ray(px, py).ray, s = voxGroup.scale.x || 1, q = voxGroup.position;
+      return { o: [(r.origin.x - q.x) / s, (r.origin.y - q.y) / s, (r.origin.z - q.z) / s], d: [r.direction.x, r.direction.y, r.direction.z] };
+    },
+
     onViewPlane(px, py, p) {
       const r = ray(px, py), n = new Vector3();
       camera.getWorldDirection(n);
@@ -336,6 +372,10 @@ export function createEditorScene(canvas: HTMLCanvasElement): EditorScene | null
       disposeTree(handles);
       voxels.geometry.dispose();
       voxMat.dispose();
+      box.dispose();
+      lines.geometry.dispose();
+      ghostMat.dispose();
+      lineMat.dispose();
       grid.geometry.dispose();
       (grid.material as Material).dispose();
       renderer.dispose();

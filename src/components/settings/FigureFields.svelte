@@ -2,9 +2,10 @@
   /* Bereich „Figur“: was gebaut wird, Haltung, Größe, Ausrichtung */
   import { RANGES, scaleRange, subjectOptions } from '../../core/settings';
   import type { BuildResult, Option, Subject } from '../../core/types';
-  import { chooseAnimal, settings } from '../../lib/state.svelte';
+  import { addFile, chooseAnimal, fileStatus, settings } from '../../lib/state.svelte';
   import { library } from '../../lib/templates.svelte';
-  import { editor, openFrom, openNew, resume } from '../../lib/editor.svelte';
+  import { editor, openFrom, openNew, openSubject, resume } from '../../lib/editor.svelte';
+  import PixelIcon from '../PixelIcon.svelte';
   import { FACING_OPTIONS, TURN_OPTIONS, headText } from '../../lib/summary';
   import Segmented from '../Segmented.svelte';
   import RangeField from '../RangeField.svelte';
@@ -15,19 +16,49 @@
   const pct = (f: number) => `${Math.round(f * 100)} %`;
 
   const animals = $derived(Object.values(library.all).filter(d => d.kind === 'animal').map(d => [d.id, d.name] as Option));
+
+  // 3D-Modell laden: eigener, gut sichtbarer Weg; Rückmeldung gleich darunter
+  let meshInput: HTMLInputElement;
+  let loading = $state(false);
+  async function pickedMesh() {
+    const f = meshInput.files?.[0];
+    meshInput.value = '';
+    if (!f) return;
+    loading = true;
+    await addFile(f);
+    loading = false;
+  }
 </script>
+
+<div class="start-row">
+  <button type="button" class="start-card" onclick={() => (editor.doc ? resume() : openNew())}>
+    <PixelIcon name="bricks" size={28} />
+    <span><b>{editor.doc ? `„${editor.doc.name}“ weiterbauen` : 'Eigene Figur bauen'}</b>
+      <small>{editor.doc ? 'Entwurf im Editor öffnen' : 'aus Kugeln, Klötzen und Röhren'}</small></span>
+  </button>
+  <button type="button" class="start-card" onclick={() => meshInput.click()} disabled={loading}>
+    <PixelIcon name="grass" size={28} />
+    <span><b>{loading ? 'Wird geladen …' : '3D-Modell laden'}</b><small>.stl oder .obj, z. B. aus dem 3D-Druck</small></span>
+  </button>
+  <input type="file" accept=".stl,.obj" hidden bind:this={meshInput} onchange={pickedMesh}>
+</div>
+{#if fileStatus.message && (loading || fileStatus.errors.length || def.kind === 'mesh')}
+  <div class="tpl-msg" class:bad={fileStatus.errors.length} role="status">
+    <p>{fileStatus.message}</p>
+    {#if fileStatus.errors.length}<ul>{#each fileStatus.errors as e (e)}<li>{e}</li>{/each}</ul>{/if}
+  </div>
+{/if}
 
 <div class="grp">
   <div class="lbl">Tier</div>
   <Segmented name="animal" label="Tier" options={animals} value={settings.animal} onchange={chooseAnimal} />
   <div class="tpl-actions">
-    {#if editor.doc}
-      <button type="button" class="btn small" onclick={resume} title="Werkstatt mit dem gespeicherten Entwurf öffnen">Werkstatt: „{editor.doc.name}“</button>
-    {:else}
-      <button type="button" class="btn small" onclick={openNew}>Eigene Figur bauen</button>
+    {#if def.kind !== 'animal' || def.builtin}
+      <button type="button" class="btn small" onclick={() => openSubject(def.id)} title="Einzelne Blöcke im Editor setzen, übermalen oder entfernen">Im Editor nachbessern</button>
     {/if}
     {#if def.kind === 'animal'}
-      <button type="button" class="btn small" onclick={() => openFrom(def)}>{def.builtin ? 'Als Vorlage nehmen' : 'Bearbeiten'}</button>
+      <button type="button" class="btn small" onclick={() => openFrom(def)}
+        title={def.builtin ? 'Als Kopie im Editor öffnen' : 'Im Editor öffnen'}>„{def.name}“ {def.builtin ? 'als Vorlage nehmen' : 'bearbeiten'}</button>
     {/if}
   </div>
   {#if def.kind === 'structure'}

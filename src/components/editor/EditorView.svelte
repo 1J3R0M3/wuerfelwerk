@@ -1,55 +1,46 @@
 <script lang="ts">
   /*
-   * 3D-Ansicht der Werkstatt mit Ziehen und Anfassern.
-   *   Teil ziehen: verschieben (in der Bildebene; Umschalt: nur entlang einer Achse; Alt: feiner)
-   *   Anfasser ziehen: Größe, Punkte einer Röhre, Spitze einer Pyramide
-   *   leere Fläche ziehen: drehen (3D) bzw. verschieben (Vorne/Seite/Oben); rechte Maustaste: verschieben; Rad: zoomen
+   * 3D-Ansicht des Editors, füllt das ganze Fenster. Unten schwebt die Leiste für Ansicht, Varianten und Größe.
+   *   Wählen: Teil ziehen verschiebt (Umschalt: eine Achse, Alt: fein), Quadrate ändern Größe, Punkte, Spitze
+   *   Block-Werkzeuge: Klicken oder Ziehen setzt, übermalt oder entfernt Blöcke; Alt+Klick nimmt einen Block auf
+   *   leere Fläche ziehen: drehen (3D) bzw. verschieben; rechte Maustaste: verschieben; Rad: zoomen
    */
   import { onDestroy, onMount, untrack } from 'svelte';
-  import { buildInput, defaultSettings } from '../../core/settings';
+  import { blockAt, groundCell, raycast, type V3 as GV3 } from '../../core/brush';
+  import { blockInfo } from '../../core/blockinfo';
   import {
     clone, evalPart, evalSpot, movePart, moveSpot, partActive, zoneColor, type NumPart, type V3,
   } from '../../core/editor/doc';
   import { dragPartHandle, dragSpotHandle, partHandles, spotHandles, type Handle } from '../../core/editor/handles';
   import type { Env } from '../../core/template/expr';
   import type { PartJSON, SpotJSON } from '../../core/template/format';
-  import type { AnimalDef, BuildResult } from '../../core/types';
-  import { Builder } from '../../lib/builder.svelte';
-  import { commit, duplicate, editor, redo, remove, reorder, undo, type ViewName } from '../../lib/editor.svelte';
+  import { applyTool, beginStroke, BLOCK_TOOLS, brush, endStroke, isBlockTool, setTool, type BlockTool, type BrushCtx } from '../../lib/brush.svelte';
+  import { commit, duplicate, editor, noteBlocks, redo, remove, reorder, undo, type ViewName } from '../../lib/editor.svelte';
   import { readTheme } from '../../render/canvas';
   import type { Camera, EditorScene, Pick } from '../../render/editor3d';
+  import type { BrushCursor } from '../../render/scene3d';
   import { theme } from '../../lib/state.svelte';
 
-  let { def, env, error }: { def: AnimalDef | null; env: Env; error: string | null } = $props();
+  interface Props {
+    ctx: BrushCtx | null;
+    env: Env;
+    error: string | null;
+    buildError: string | null;
+    busy: boolean;
+    /** Bauwerk oder 3D-Modell: nur Blöcke, keine Formen */
+    blocksOnly: boolean;
+    /** verdeckte Ränder in Pixeln (schwebende Leisten) */
+    pad: { l: number; r: number; t: number; b: number };
+  }
+  let { ctx, env, error, buildError, busy, blocksOnly, pad }: Props = $props();
 
-  /* ---------- Vorschau bauen (eigener Worker) ---------- */
-  const input = $derived(def ? {
-    ...buildInput(defaultSettings(def)), opts: { ...editor.opts }, coat: editor.coat, eyes: editor.doc!.defaults.eyes,
-    scale: editor.scale, head: 1, facing: 'N' as const, pedestal: false, hollow: false, width: 1, length: 1, swaps: {},
-  } : null);
-  let builder = $state.raw<Builder | null>(null);
-  let good = $state.raw<BuildResult | null>(null), buildError = $state<string | null>(null);
-  $effect(() => {
-    if (!def || !input) return;
-    const b = untrack(() => builder);
-    if (!b) builder = new Builder(def, input);
-    else b.request(def, input);
-  });
-  $effect(() => {
-    // Nur gelungene Ergebnisse zeigen; bei Fehlern bleibt das letzte stehen
-    const b = builder;
-    if (!b) return;
-    const built = b.built;
-    if (built.error) buildError = built.error;
-    else { good = built.R; buildError = null; }
-  });
-  onDestroy(() => builder?.destroy());
-  const busy = $derived(builder?.busy ?? false);
-
-  /* ---------- Zahlen für die Szene ---------- */
-  const t = $derived(editor.doc!);
-  const nums = $derived(t.parts.map(p => evalPart(p, env)));
-  const step = $derived(1 / editor.scale);
+  const R = $derived(ctx?.R ?? null);
+  const t = $derived(blocksOnly ? null : editor.doc);
+  const parts = $derived(t?.parts ?? []);
+  const nums = $derived(parts.map(p => evalPart(p, env)));
+  /** Blockgröße in Modelleinheiten; Bauwerke und Modelle zeigen wir in Blöcken */
+  const step = $derived(blocksOnly ? 1 : 1 / editor.scale);
+  const showShapes = $derived(!blocksOnly && editor.shapes);
 
   function frontOf(n: NumPart): number {
     switch (n.shape) {
@@ -60,6 +51,7 @@
   }
   /** Ebene für Augen und Nase: vorderste Stelle der Teile, auf die gemalt wird */
   const spotZ = $derived.by(() => {
+    if (!t) return 0;
     const on = new Set([...(t.eyes?.on ?? []), ...(t.nose?.on ?? [])]);
     let z = Infinity;
     t.parts.forEach((p, i) => { const n = nums[i]; if (n && partActive(p, editor.opts) && on.has(p.zone)) z = Math.min(z, frontOf(n)); });
@@ -78,6 +70,12 @@
     return [lo, hi];
   }
   function bounds(): [V3, V3] {
+    if (blocksOnly || !t) {
+      if (!R) return [[-3, 0, -3], [3, 6, 3]];
+      // Blöcke in Modelleinheiten: Gitterkante g → (g − Ursprung − ½ in x) · Blockgröße
+      const o = [R.origin[0] + 0.5, R.origin[1], R.origin[2]];
+      return [[-o[0] * step, -o[1] * step, -o[2] * step], [(R.W - o[0]) * step, (R.H - o[1]) * step, (R.D - o[2]) * step]];
+    }
     const lo: V3 = [Infinity, 0, Infinity], hi: V3 = [-Infinity, -Infinity, -Infinity];
     t.parts.forEach((p, i) => {
       const n = nums[i];
@@ -107,10 +105,11 @@
     editor.view = v;
     Object.assign(cam, PRESETS[v]);
   }
-  let fitted = false;
+  // Einpassen beim Öffnen, bei Bauwerken sobald die Blöcke da sind
+  let fittedFor = '';
   $effect(() => {
-    void t.id;
-    untrack(() => { if (!fitted) { fit(); Object.assign(cam, PRESETS[editor.view]); fitted = true; } });
+    const key = (editor.subject ?? t?.id ?? '') + (blocksOnly && !R ? '?' : '');
+    untrack(() => { if (key !== fittedFor) { fit(); Object.assign(cam, PRESETS[editor.view]); fittedFor = key; } });
   });
 
   /* ---------- Szene ---------- */
@@ -130,23 +129,57 @@
   /** Anfasser des gewählten Teils bzw. Flecks */
   const handles = $derived.by((): Handle[] => {
     const s = editor.sel;
-    if (!s) return [];
+    if (!s || !t || brush.tool !== 'select') return [];
     if (s.kind === 'part') { const n = nums[s.i]; return n && partActive(t.parts[s.i], editor.opts) ? partHandles(n) : []; }
     const f = s.kind === 'eye' ? t.eyes : t.nose, sp = f?.spots[s.i];
     return sp ? spotHandles(evalSpot(sp, env), spotZ) : [];
   });
   let hover = $state<string | null>(null);
+  let cursorBlock = $state<BrushCursor | null>(null);
 
   $effect(() => {
     void theme.tick;
     if (!ready || !scene || !w || !h) return;
-    const parts = t.parts.map((p, i) => ({ n: nums[i], mirror: !!p.mirror, color: zoneColor(t, editor.coat, p.zone), active: partActive(p, editor.opts) }));
-    const spots = ([['eye', t.eyes], ['nose', t.nose]] as const).flatMap(([kind, f]) => (f?.spots ?? []).map((s, i) => ({ kind, i, s: evalSpot(s, env) })));
+    const pv = t ? t.parts.map((p, i) => ({ n: nums[i], mirror: !!p.mirror, color: zoneColor(t, editor.coat, p.zone), active: partActive(p, editor.opts) })) : [];
+    const spots = t ? ([['eye', t.eyes], ['nose', t.nose]] as const).flatMap(([kind, f]) => (f?.spots ?? []).map((s, i) => ({ kind, i, s: evalSpot(s, env) }))) : [];
     scene.draw({
-      R: good, step, parts, spots, spotZ, sel: editor.sel ? { ...editor.sel } : null, handles, hoverHandle: hover,
-      shapes: editor.shapes, cam: { ...cam, target: [...cam.target] as V3 }, radius,
+      R, step, parts: pv, spots, spotZ, sel: editor.sel && t && showShapes ? { ...editor.sel } : null, handles, hoverHandle: hover,
+      shapes: showShapes, cam: { ...cam, target: [...cam.target] as V3 }, radius, cursor: isBlockTool(brush.tool) ? cursorBlock : null,
+      layer: !showShapes ? editor.layer : null, pad: { ...pad },
     }, readTheme(), w, h);
   });
+
+  /* ---------- Block-Pinsel ---------- */
+  interface Target { cell: GV3; tool: BlockTool; normal?: GV3 }
+  let stroke: { plane: [axis: number, at: number] | null; last: string; x: number; y: number } | null = null;
+
+  function targetAt(px: number, py: number, alt: boolean): Target | null {
+    if (!scene || !ctx) return null;
+    const G = ctx.R, { o, d } = scene.gridRay(px, py), tool: BlockTool = alt ? 'pick' : brush.tool as BlockTool;
+    const hit = raycast(G, o, d, editor.layer ?? G.H - 1);
+    if (tool !== 'add') return hit ? { cell: hit.cell, tool } : null;
+    if (hit) {
+      const c = hit.cell.map((v, a) => v + hit.normal[a]) as GV3;
+      return c[1] >= 0 && !blockAt(G, c) ? { cell: c, tool, normal: hit.normal } : null;
+    }
+    // auf den Boden neben der Figur, nicht beliebig weit weg
+    const g = groundCell(o, d), m = 6;
+    return g && g[0] >= -m && g[2] >= -m && g[0] < G.W + m && g[2] < G.D + m ? { cell: g, tool, normal: [0, 1, 0] } : null;
+  }
+  function showCursor(tg: Target | null) {
+    cursorBlock = tg ? {
+      cell: tg.cell, kind: tg.tool === 'pick' ? 'paint' : tg.tool,
+      hex: blockInfo(tg.tool === 'pick' ? blockAt(ctx!.R, tg.cell) ?? brush.block : brush.block).hex,
+    } : null;
+  }
+  function strokeAt(tg: Target | null) {
+    if (!tg || !ctx || !stroke || tg.tool === 'pick') return;
+    const k = tg.cell.join(',');
+    if (k === stroke.last) return;
+    if (stroke.plane && (!tg.normal || tg.normal[stroke.plane[0]] === 0 || tg.cell[stroke.plane[0]] !== stroke.plane[1])) return;
+    stroke.last = k;
+    applyTool(ctx, tg.cell, tg.tool);
+  }
 
   /* ---------- Ziehen ---------- */
   type Drag =
@@ -165,17 +198,31 @@
     const [x, y] = pos(e);
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     if (e.button === 2 || e.button === 1) { drag = { type: 'pan', x, y, moved: false, picked: true }; return; }
-    const pk: Pick | null = scene.pick(x, y);
+    if (isBlockTool(brush.tool) && ctx) {
+      const tg = targetAt(x, y, e.altKey);
+      if (tg) {
+        if (tg.tool === 'pick') { applyTool(ctx, tg.cell, 'pick'); showCursor(targetAt(x, y, e.altKey)); return; }
+        beginStroke(ctx);
+        const axis = tg.normal ? tg.normal.findIndex(v => v !== 0) : -1;
+        stroke = { plane: axis >= 0 ? [axis, tg.cell[axis]] : null, last: '', x, y };
+        strokeAt(tg);
+        return;
+      }
+      drag = { type: editor.view === '3d' && !e.shiftKey ? 'orbit' : 'pan', x, y, moved: false, picked: true };
+      cursor = 'grabbing';
+      return;
+    }
+    const pk: Pick | null = t ? scene.pick(x, y) : null;
     const s = editor.sel;
-    if (pk?.type === 'handle' && s) {
-      const h0 = handles.find(h => h.id === pk.id)!;
+    if (t && pk?.type === 'handle' && s) {
+      const h0 = handles.find(hd => hd.id === pk.id)!;
       const target = s.kind === 'part' ? t.parts[s.i] : (s.kind === 'eye' ? t.eyes : t.nose)!.spots[s.i];
       const n = s.kind === 'part' ? nums[s.i]! : evalSpot(target as SpotJSON, env);
       drag = { type: 'handle', id: pk.id, start: clone(target), n, p0: scene.onViewPlane(x, y, h0.pos), moved: false };
-    } else if (pk?.type === 'part') {
+    } else if (t && pk?.type === 'part') {
       editor.sel = { kind: 'part', i: pk.i };
       drag = { type: 'part', i: pk.i, mirrored: pk.mirrored, start: clone(t.parts[pk.i]), p0: pk.point, moved: false };
-    } else if (pk?.type === 'spot') {
+    } else if (t && pk?.type === 'spot') {
       editor.sel = { kind: pk.kind, i: pk.i };
       drag = { type: 'spot', kind: pk.kind, i: pk.i, mirrored: pk.mirrored, start: clone((pk.kind === 'eye' ? t.eyes : t.nose)!.spots[pk.i]), p0: pk.point, moved: false };
     } else {
@@ -195,16 +242,34 @@
 
   function move(e: PointerEvent) {
     if (!scene) return;
+    const [px, py] = pos(e);
+    if (stroke) {
+      // Zwischenpunkte, damit eine schnelle Bewegung keine Lücken lässt
+      const dx = px - stroke.x, dy = py - stroke.y, n = Math.min(64, Math.ceil(Math.hypot(dx, dy) / 3));
+      for (let i = 1; i < n; i++) strokeAt(targetAt(stroke.x + dx * i / n, stroke.y + dy * i / n, false));
+      stroke.x = px;
+      stroke.y = py;
+      const tg = targetAt(px, py, false);
+      strokeAt(tg);
+      showCursor(tg);
+      return;
+    }
     const dr = drag;
     if (!dr) {
-      const pk = scene.pick(...(pos(e) as [number, number]));
+      if (isBlockTool(brush.tool)) {
+        const tg = e.pointerType === 'mouse' ? targetAt(px, py, e.altKey) : null;
+        showCursor(tg);
+        cursor = tg ? 'crosshair' : 'grab';
+        return;
+      }
+      const pk = t ? scene.pick(px, py) : null;
       hover = pk?.type === 'handle' ? pk.id : null;
       cursor = pk?.type === 'handle' ? 'pointer' : pk ? 'move' : 'grab';
       return;
     }
     const snapStep = e.altKey ? 0.01 : 0.05;
     if (dr.type === 'orbit' || dr.type === 'pan') {
-      const [x, y] = pos(e), dx = x - dr.x, dy = y - dr.y;
+      const dx = px - dr.x, dy = py - dr.y;
       if (Math.abs(dx) + Math.abs(dy) > 2) dr.moved = true;
       if (dr.type === 'orbit') {
         cam.yaw -= dx * 0.01;
@@ -212,12 +277,13 @@
         if (editor.view !== '3d') editor.view = '3d';
         cam.top = false;
       } else {
-        const a = scene.onViewPlane(dr.x, dr.y, cam.target), b = scene.onViewPlane(x, y, cam.target);
+        const a = scene.onViewPlane(dr.x, dr.y, cam.target), b = scene.onViewPlane(px, py, cam.target);
         cam.target = [cam.target[0] - (b[0] - a[0]), cam.target[1] - (b[1] - a[1]), cam.target[2] - (b[2] - a[2])];
       }
-      dr.x = x; dr.y = y;
+      dr.x = px; dr.y = py;
       return;
     }
+    if (!t) return;
     dr.moved = true;
     if (dr.type === 'part') {
       const p = clone(dr.start);
@@ -242,6 +308,8 @@
   }
 
   function up() {
+    if (stroke && ctx) { if (endStroke(ctx)) noteBlocks(); }
+    stroke = null;
     if (!drag) return;
     const d = drag;
     drag = null;
@@ -252,13 +320,13 @@
 
   function wheel(e: WheelEvent) {
     e.preventDefault();
-    cam.zoom = Math.max(0.3, Math.min(8, cam.zoom * Math.exp(-e.deltaY * 0.0012)));
+    cam.zoom = Math.max(0.3, Math.min(12, cam.zoom * Math.exp(-e.deltaY * 0.0012)));
   }
 
   /* ---------- Tastatur ---------- */
   function nudge(dx: number, dy: number, big: boolean) {
     const s = editor.sel;
-    if (!s || !scene) return;
+    if (!s || !scene || !t) return;
     const amount = big ? 1 : 0.1, c = [w / 2, h / 2], px = scene.scale * amount;
     const a = scene.onViewPlane(c[0], c[1], cam.target), b = scene.onViewPlane(c[0] + dx * px, c[1] + dy * px, cam.target);
     const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]].map(v => Math.round(v * 100) / 100) as V3;
@@ -267,95 +335,125 @@
     commit();
   }
 
+  function chooseTool(tool: typeof brush.tool) {
+    if (tool === 'select' && blocksOnly) return;
+    setTool(tool);
+    if (isBlockTool(tool)) { editor.shapes = false; if (!blocksOnly) editor.tab = 'blocks'; }
+    else if (editor.tab === 'blocks') editor.tab = 'parts';
+  }
+
   function key(e: KeyboardEvent) {
     if (!editor.open) return;
     const el = e.target as HTMLElement;
     if (el.closest('input, textarea, select, [contenteditable]')) return;
-    const ctrl = e.ctrlKey || e.metaKey, k = e.key;
+    const ctrl = e.ctrlKey || e.metaKey, k = e.key, lk = k.toLowerCase();
     let done = true;
-    if (ctrl && (k === 'z' || k === 'Z')) { if (e.shiftKey) redo(); else undo(); }
-    else if (ctrl && (k === 'y' || k === 'Y')) redo();
-    else if (ctrl && (k === 'd' || k === 'D')) duplicate();
-    else if (k === 'Delete' || k === 'Backspace') remove();
-    else if (k === 'Escape') editor.sel = null;
-    else if (e.altKey && (k === 'ArrowUp' || k === 'ArrowDown')) reorder(k === 'ArrowUp' ? -1 : 1);
-    else if (k.startsWith('Arrow') && editor.sel) nudge(k === 'ArrowLeft' ? -1 : k === 'ArrowRight' ? 1 : 0, k === 'ArrowUp' ? -1 : k === 'ArrowDown' ? 1 : 0, e.shiftKey);
+    if (ctrl && lk === 'z') { if (e.shiftKey) redo(ctx); else undo(ctx); }
+    else if (ctrl && lk === 'y') redo(ctx);
+    else if (ctrl && lk === 'd' && t) duplicate();
+    else if ((k === 'Delete' || k === 'Backspace') && t) remove();
+    else if (k === 'Escape') { if (isBlockTool(brush.tool) && !blocksOnly) chooseTool('select'); else editor.sel = null; }
+    else if (e.altKey && (k === 'ArrowUp' || k === 'ArrowDown') && t) reorder(k === 'ArrowUp' ? -1 : 1);
+    else if (k.startsWith('Arrow') && editor.sel && t) nudge(k === 'ArrowLeft' ? -1 : k === 'ArrowRight' ? 1 : 0, k === 'ArrowUp' ? -1 : k === 'ArrowDown' ? 1 : 0, e.shiftKey);
     else if (!ctrl && !e.altKey && ['1', '2', '3', '4'].includes(k)) setView((['3d', 'front', 'side', 'top'] as const)[Number(k) - 1]);
-    else if (!ctrl && (k === 'f' || k === 'F')) fit();
-    else if (!ctrl && (k === 'b' || k === 'B')) editor.shapes = !editor.shapes;
+    else if (!ctrl && lk === 'f') fit();
+    else if (!ctrl && lk === 'b' && !blocksOnly) editor.shapes = !editor.shapes;
+    else if (!ctrl && lk === 'v') chooseTool('select');
+    else if (!ctrl && lk === 's') chooseTool('add');
+    else if (!ctrl && lk === 'm') chooseTool('paint');
+    else if (!ctrl && lk === 'e') chooseTool('erase');
+    else if (!ctrl && lk === 'i') chooseTool('pick');
+    else if (!ctrl && (k === 'PageUp' || k === 'PageDown') && R && !showShapes) stepLayer(k === 'PageUp' ? 1 : -1);
     else done = false;
     if (done) e.preventDefault();
   }
 
+  /* ---------- Ebenen ---------- */
+  const top = $derived(R ? R.H - 1 : 0);
+  function setLayer(v: number) { editor.layer = v >= top ? null : Math.max(0, v); }
+  function stepLayer(d: number) { setLayer((editor.layer ?? top) + d); }
+  $effect(() => { if (editor.layer !== null && R && editor.layer > R.H - 1) untrack(() => { editor.layer = null; }); });
+
   const VIEWS: [ViewName, string, string][] = [['3d', '3D', '1'], ['front', 'Vorne', '2'], ['side', 'Seite', '3'], ['top', 'Oben', '4']];
   let help = $state(false);
+  const toolInfo = $derived(BLOCK_TOOLS.find(x => x[0] === brush.tool));
   const hint = $derived(
-    editor.sel ? 'Ziehen verschiebt · Quadrate ändern die Größe · Umschalt: eine Achse · Alt: fein'
+    toolInfo ? `${toolInfo[1]}: ${toolInfo[2]} · Alt+Klick nimmt einen Block auf · Ziehen auf leerer Fläche dreht`
+      : editor.sel ? 'Ziehen verschiebt · Quadrate ändern die Größe · Umschalt: eine Achse · Alt: fein'
       : editor.view === '3d' ? 'Teil anklicken zum Bearbeiten · Ziehen dreht die Ansicht · Rad zoomt' : 'Teil anklicken zum Bearbeiten · Ziehen verschiebt die Ansicht · Rad zoomt');
 </script>
 
 <svelte:window onkeydown={key} />
 
-<section class="card ws-view">
-  <div class="ws-bar">
+<div class="ed-stage" bind:clientWidth={w} bind:clientHeight={h} style:cursor={cursor}
+  onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} onwheel={wheel}
+  onpointerleave={() => { if (!stroke) cursorBlock = null; }} oncontextmenu={e => e.preventDefault()} role="presentation">
+  <canvas bind:this={canvas} tabindex="0" aria-label="3D-Ansicht des Editors. Teil oder Block anklicken, Pfeiltasten verschieben das gewählte Teil."></canvas>
+  {#if noGL}<p class="ws-nogl">Dieser Browser kann kein WebGL. Die Teile lassen sich rechts über die Felder bearbeiten.</p>{/if}
+</div>
+
+<div class="ed-bottom float" style:left="{pad.l}px" style:right="{pad.r}px">
+  <div class="ed-row">
     <div class="seg compact" role="radiogroup" aria-label="Ansicht">
       {#each VIEWS as [v, name, kbd] (v)}
-        <label title="{name} (Taste {kbd})"><input type="radio" name="ws-view" checked={editor.view === v} onchange={() => setView(v)}><span>{name}</span></label>
+        <label title="{name} (Taste {kbd})"><input type="radio" name="ed-view" checked={editor.view === v} onchange={() => setView(v)}><span>{name}</span></label>
       {/each}
     </div>
-    <div class="seg compact" role="radiogroup" aria-label="Darstellung">
-      <label title="Was gebaut wird (Taste B)"><input type="radio" name="ws-show" checked={!editor.shapes} onchange={() => (editor.shapes = false)}><span>Blöcke</span></label>
-      <label title="Glatte Grundformen (Taste B)"><input type="radio" name="ws-show" checked={editor.shapes} onchange={() => (editor.shapes = true)}><span>Formen</span></label>
-    </div>
-    {#each t.options as o (o.key)}
-      <label class="mini-sel" title={o.label}>
-        <span>{o.label}</span>
-        <select value={editor.opts[o.key]} onchange={e => (editor.opts = { ...editor.opts, [o.key]: e.currentTarget.value })}>
-          {#each o.choices as [v, name] (v)}<option value={v}>{name}</option>{/each}
-        </select>
+    {#if !blocksOnly}
+      <div class="seg compact" role="radiogroup" aria-label="Darstellung">
+        <label title="Glatte Grundformen (Taste B)"><input type="radio" name="ed-show" checked={editor.shapes} onchange={() => (editor.shapes = true)}><span>Formen</span></label>
+        <label title="Was gebaut wird (Taste B)"><input type="radio" name="ed-show" checked={!editor.shapes} onchange={() => (editor.shapes = false)}><span>Blöcke</span></label>
+      </div>
+      {#each t?.options ?? [] as o (o.key)}
+        <label class="mini-sel" title={o.label}>
+          <span>{o.label}</span>
+          <select value={editor.opts[o.key]} onchange={e => (editor.opts = { ...editor.opts, [o.key]: e.currentTarget.value })}>
+            {#each o.choices as [v, name] (v)}<option value={v}>{name}</option>{/each}
+          </select>
+        </label>
+      {/each}
+      <label class="mini-range" title="Größe der Vorschau: so viele Blöcke je Einheit">
+        <span>Größe</span>
+        <input type="range" min="0.8" max={t?.maxScale ?? 2.8} step="0.1" bind:value={editor.scale}>
+        <output class="mono">{R ? `${R.statueH} hoch` : ''}</output>
       </label>
-    {/each}
-    <label class="mini-range" title="Größe der Vorschau: so viele Blöcke je Einheit">
-      <span>Größe</span>
-      <input type="range" min="0.8" max={t.maxScale ?? 2.8} step="0.1" bind:value={editor.scale}>
-      <output class="mono">{good ? `${good.statueH} hoch` : ''}</output>
-    </label>
+    {/if}
+    {#if R && !showShapes}
+      <label class="mini-range" title="Nur bis zu dieser Ebene zeigen und bearbeiten (Bild↑ / Bild↓)">
+        <span>Ebenen</span>
+        <input type="range" min="0" max={top} step="1" value={editor.layer ?? top} oninput={e => setLayer(+e.currentTarget.value)}>
+        <output class="mono">{editor.layer === null ? 'alle' : `bis ${editor.layer + 1}`}</output>
+      </label>
+    {/if}
     <div class="tools">
       <button type="button" class="btn icon" title="Einpassen (F)" aria-label="Ansicht einpassen" onclick={fit}>⤢</button>
       <button type="button" class="btn icon" title="Tastenkürzel" aria-label="Tastenkürzel" aria-expanded={help} onclick={() => (help = !help)}>?</button>
     </div>
   </div>
-
-  <div class="stage ws-stage" bind:clientWidth={w} bind:clientHeight={h} style:cursor={cursor}
-    onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} onwheel={wheel}
-    oncontextmenu={e => e.preventDefault()} role="presentation">
-    <canvas bind:this={canvas} tabindex="0" aria-label="3D-Ansicht der Werkstatt. Teil anklicken und ziehen, Pfeiltasten verschieben das gewählte Teil."></canvas>
-    {#if noGL}<p class="ws-nogl">Dieser Browser kann kein WebGL. Die Teile lassen sich links über die Felder bearbeiten.</p>{/if}
-    {#if busy}<span class="busy" role="status">wird berechnet …</span>{/if}
-    {#if help}
-      <div class="ws-help" role="dialog" aria-label="Tastenkürzel">
-        <dl>
-          <dt>Ziehen am Teil</dt><dd>verschieben</dd>
-          <dt>Umschalt + Ziehen</dt><dd>nur entlang einer Achse</dd>
-          <dt>Alt + Ziehen</dt><dd>fein, ohne Raster</dd>
-          <dt>Quadrate</dt><dd>Größe, Punkte, Spitze</dd>
-          <dt>Pfeiltasten</dt><dd>gewähltes Teil um 0,1 (Umschalt: 1)</dd>
-          <dt>Alt + ↑ / ↓</dt><dd>in der Liste nach oben / unten</dd>
-          <dt>Strg + D</dt><dd>duplizieren, gegenüber einsetzen</dd>
-          <dt>Entf</dt><dd>löschen</dd>
-          <dt>Strg + Z / Y</dt><dd>rückgängig / wiederholen</dd>
-          <dt>1 – 4</dt><dd>3D, Vorne, Seite, Oben</dd>
-          <dt>B · F</dt><dd>Blöcke/Formen · einpassen</dd>
-          <dt>Rechte Maustaste</dt><dd>Ansicht verschieben</dd>
-        </dl>
-      </div>
-    {/if}
-  </div>
-
-  <div class="ws-status">
+  <div class="ed-status">
     {#if error}<span class="bad" role="alert">{error}</span>
     {:else if buildError}<span class="bad" role="alert">{buildError}</span>
     {:else}<span class="muted">{hint}</span>{/if}
-    {#if good}<span class="mono ws-count">{good.total.toLocaleString('de-DE')} Blöcke · {good.statueW} × {good.statueL} × {good.statueH}</span>{/if}
+    {#if busy}<span class="muted">wird berechnet …</span>{/if}
+    {#if R}<span class="mono ws-count">{R.total.toLocaleString('de-DE')} Blöcke · {R.W} × {R.D} × {R.H}</span>{/if}
   </div>
-</section>
+  {#if help}
+    <div class="ws-help float" role="dialog" aria-label="Tastenkürzel">
+      <dl>
+        {#if !blocksOnly}
+          <dt>V</dt><dd>Wählen: Teile ziehen, Quadrate ändern die Größe</dd>
+          <dt>Umschalt / Alt + Ziehen</dt><dd>nur eine Achse / fein</dd>
+          <dt>Pfeiltasten</dt><dd>gewähltes Teil schubsen (Umschalt: weiter)</dd>
+          <dt>Strg + D · Entf</dt><dd>duplizieren · löschen</dd>
+          <dt>Alt + ↑ / ↓</dt><dd>Teil in der Liste nach oben / unten</dd>
+        {/if}
+        <dt>S · M · E · I</dt><dd>Setzen, Malen, Entfernen, Pipette</dd>
+        <dt>Alt + Klick</dt><dd>Block aufnehmen</dd>
+        <dt>Bild↑ / Bild↓</dt><dd>Ebenen zeigen (Blöcke)</dd>
+        <dt>Strg + Z / Y</dt><dd>rückgängig / wiederholen</dd>
+        <dt>1 – 4 · F{blocksOnly ? '' : ' · B'}</dt><dd>Ansichten · einpassen{blocksOnly ? '' : ' · Formen/Blöcke'}</dd>
+        <dt>Rechte Maustaste</dt><dd>Ansicht verschieben</dd>
+      </dl>
+    </div>
+  {/if}
+</div>

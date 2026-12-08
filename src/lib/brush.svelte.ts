@@ -1,5 +1,5 @@
 /*
- * Zustand des Block-Pinsels: Werkzeug, Block, gespeicherte Änderungen je Figur und Form, Rückgängig.
+ * Zustand des Block-Pinsels im Editor: Werkzeug, Block, gespeicherte Änderungen je Figur und Form, Rückgängig.
  * Die Änderungen liegen in einem eigenen Speicher; „Alles zurücksetzen“ lässt sie stehen.
  */
 
@@ -8,14 +8,17 @@ import { History } from '../core/editor/history';
 import type { BuildResult, Facing } from '../core/types';
 import type { Built } from './builder.svelte';
 
-export type Tool = 'add' | 'paint' | 'erase' | 'pick';
+/** select: Formen wählen und ziehen; die anderen arbeiten an einzelnen Blöcken */
+export type Tool = 'select' | 'add' | 'paint' | 'erase' | 'pick';
+export type BlockTool = Exclude<Tool, 'select'>;
 
-export const TOOLS: [Tool, string, string][] = [
-  ['add', 'Setzen', 'Neuen Block an die angeklickte Fläche setzen'],
-  ['paint', 'Malen', 'Vorhandene Blöcke durch den gewählten ersetzen'],
-  ['erase', 'Entfernen', 'Blöcke wegnehmen'],
-  ['pick', 'Pipette', 'Block aus dem Bauwerk aufnehmen (auch mit Alt+Klick)'],
+export const BLOCK_TOOLS: [BlockTool, string, string, string][] = [
+  ['add', 'Setzen', 'Block an die angeklickte Fläche setzen; Ziehen setzt mehrere in einer Ebene', 'S'],
+  ['paint', 'Malen', 'Vorhandene Blöcke mit dem gewählten Block übermalen', 'M'],
+  ['erase', 'Entfernen', 'Blöcke wegnehmen', 'E'],
+  ['pick', 'Pipette', 'Block aus der Figur aufnehmen (auch mit Alt+Klick)', 'I'],
 ];
+export const isBlockTool = (t: Tool): t is BlockTool => t !== 'select';
 
 const KEY = 'tierstatue-pinsel-v1';
 
@@ -24,8 +27,7 @@ interface Entry { at: ShapeAt; edits: Edits }
 type Store = Record<string, Record<string, Entry>>;
 
 export const brush = $state({
-  on: false,
-  tool: 'add' as Tool,
+  tool: 'select' as Tool,
   /** zuletzt benutztes Werkzeug außer der Pipette, dorthin geht es nach dem Aufnehmen zurück */
   last: 'add' as Exclude<Tool, 'pick'>,
   block: 'stone_bricks',
@@ -112,10 +114,12 @@ export function beginStroke(ctx: BrushCtx) {
   history(ctx);
 }
 
-/** Nach dem Strich: ein Schritt im Verlauf, speichern */
-export function endStroke(ctx: BrushCtx) {
-  if (history(ctx).push(JSON.stringify(ctx.edits))) brush.rev++;
+/** Nach dem Strich: ein Schritt im Verlauf, speichern. true, wenn sich etwas geändert hat. */
+export function endStroke(ctx: BrushCtx): boolean {
+  const changed = history(ctx).push(JSON.stringify(ctx.edits));
+  if (changed) brush.rev++;
   persist();
+  return changed;
 }
 
 /**
@@ -124,6 +128,7 @@ export function endStroke(ctx: BrushCtx) {
  */
 export function applyTool(ctx: BrushCtx, c: V3, tool: Tool = brush.tool): boolean {
   const here = blockAt(ctx.R, c);
+  if (tool === 'select') return false;
   if (tool === 'pick') {
     if (here) pick(here);
     return false;

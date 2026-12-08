@@ -10,17 +10,21 @@ Ausgangspunkt für ein eigenes.
 Am schnellsten geht es so: Schwein-Vorlage herunterladen, `id` und `name` ändern, Formen anpassen, wieder laden.
 Fehler zeigt das Tool mit der Stelle in der Datei an, z. B. `parts[3].radius: Text fehlt`.
 
-Ohne Texteditor geht es in der **Werkstatt** auf der Seite, siehe unten. Sie schreibt genau dieses Format.
+Ohne Texteditor geht es im **Editor** auf der Seite, siehe unten. Sie schreibt genau dieses Format.
 
-## Werkstatt
+## Editor
 
-Die Werkstatt öffnet sich über **„Eigene Figur bauen“** (leere Startfigur) oder **„Als Vorlage nehmen“** bzw.
-**„Bearbeiten“** (Kopie der gewählten Figur; eigene Figuren werden direkt bearbeitet). Links stehen drei Reiter,
-rechts die 3D-Ansicht mit der Figur.
+Der Editor öffnet sich im Vollbild über **„Eigene Figur bauen“** (leere Startfigur), **„Als Vorlage nehmen“** (Kopie
+eines mitgelieferten Tiers) oder **„Bearbeiten“** in der Modell-Karte (eigene Figuren werden direkt bearbeitet). Die
+3D-Ansicht füllt das Fenster. Links steht die Werkzeugleiste: „Wählen“, die vier Formen und die Block-Werkzeuge
+Setzen, Malen, Entfernen und Pipette mit dem Pinselblock darunter. Rechts stehen die Reiter, unten Ansicht, Varianten,
+Größe der Vorschau und Ebenen. Die rechte Leiste lässt sich mit › einklappen.
 
-- **Teile:** Neue Formen mit Kugel, Klotz, Röhre oder Spitze anlegen. Ein Klick wählt ein Teil aus, in der Liste
+- **Teile:** Ein Klick wählt ein Teil aus, in der Liste
   oder in der Ansicht. Darunter stehen Körperteil, Spiegelung, Form, Mitte und Maße. Unter „Details“ findest du
   flache Unterseite, Neigung, „Nur bei“ (Varianten) und Kennung. Augen und Nase haben eine eigene Liste.
+- **Blöcke:** einzelne Blöcke des fertigen Rasters von Hand ändern, die Liste der Blöcke in der Figur dient als
+  Palette. Die Änderungen gelten für genau diese Größe und Variante der Vorschau.
 - **Figur:** Name, Beschreibung, Farben je Körperteil, Muster und Fellvarianten. Unter „Erweitert“ stehen Kennung,
   Überschrift, größte Größe und Lizenz.
 - **Quelltext:** Die ganze Vorlage als JSON zum direkten Bearbeiten (`Strg+Enter` übernimmt). Alles, was die Reiter
@@ -36,8 +40,11 @@ In der Ansicht:
 | `Alt` beim Ziehen | feiner (0,01 statt 0,05) |
 | leere Fläche ziehen / mit rechter Maustaste oder `Umschalt` / Mausrad | drehen / verschieben / zoomen |
 | `Pfeiltasten` | ausgewähltes Teil in der Bildebene schubsen (mit `Umschalt` zehnmal so weit) |
+| `V`, `S`, `M`, `E`, `I` | Wählen, Setzen, Malen, Entfernen, Pipette |
+| `Alt`+Klick | Block aufnehmen |
+| `Bild↑` / `Bild↓` | obere Ebenen aus- und einblenden (bei Blöcken) |
 | `1`–`4`, `F`, `B` | 3D/Vorne/Seite/Oben, alles zeigen, Blöcke ↔ Formen |
-| `Strg+Z` / `Strg+Y`, `Strg+D`, `Entf` | rückgängig / wiederholen, verdoppeln, löschen |
+| `Strg+Z` / `Strg+Y`, `Strg+D`, `Entf` | rückgängig / wiederholen (Formen und Blöcke), verdoppeln, löschen |
 | `Alt+↑` / `Alt+↓` | Teil in der Liste nach oben / unten (oben gewinnt bei Überschneidung) |
 
 **Formen** zeigt die Teile als glatte Körper, **Blöcke** das fertige Raster mit dem gewählten Teil hervorgehoben.

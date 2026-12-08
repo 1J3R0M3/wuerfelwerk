@@ -14,6 +14,7 @@
   import Editor from './components/editor/Editor.svelte';
   import { editor } from './lib/editor.svelte';
   import { brushCtx } from './lib/brush.svelte';
+  import { library } from './lib/templates.svelte';
 
   const DIR = { N: 'Norden', E: 'Osten', S: 'Süden', W: 'Westen' } as const;
   const TURN = { N: 'in Originalausrichtung', E: 'um 90° nach rechts gedreht', S: 'um 180° gedreht', W: 'um 90° nach links gedreht' } as const;
@@ -26,7 +27,7 @@
   $effect(() => builder.request(def, input));
   onDestroy(() => builder.destroy());
   const built = $derived(builder.built);
-  // Block-Pinsel: eigene Änderungen kommen auf das gebaute Raster, alles Weitere (Plan, Liste, Export) sieht das Ergebnis
+  // Von Hand im Editor geänderte Blöcke kommen auf das gebaute Raster, alles Weitere (Plan, Liste, Export) sieht das Ergebnis
   const ctx = $derived(brushCtx(built));
   const R = $derived(ctx?.R ?? built.R);
   const compass = $derived(def.kind === 'animal' ? `N ↑ · ${def.name} schaut nach ${DIR[settings.facing]}` : `N ↑ · ${TURN[settings.facing]}`);
@@ -70,7 +71,7 @@
 
 <svelte:window ondragover={e => { if (!editor.open) over(e); }} ondragleave={e => { if (!e.relatedTarget) dragging = false; }} ondrop={e => { if (!editor.open) drop(e); }} />
 
-{#if editor.open && editor.doc}
+{#if editor.open && (editor.subject ? Object.hasOwn(library.all, editor.subject) : editor.doc)}
   <Editor />
 {:else}
 <div class="wrap" class:dropping={dragging}>
@@ -97,7 +98,7 @@
     <main>
       <section class="views">
         <ModelView {R} {ctx} {layer} {resetToken} busy={builder.busy} />
-        <LayerPlan {R} {ctx} bind:layer animal={def.name} {compass} />
+        <LayerPlan {R} bind:layer animal={def.name} {compass} />
       </section>
 
       <!-- zwei Spalten, die sich unabhängig füllen: keine Lücke, wenn eine Karte höher ist -->

@@ -18,7 +18,7 @@
 </script>
 
 <div class="grp">
-  <div class="lbl">Werkstatt</div>
+  <div class="lbl">Eigene Figuren</div>
   <p class="hint">Baue eigene Figuren aus Kugeln, Klötzen, Röhren und Spitzen, oder ändere ein vorhandenes Tier.</p>
   <div class="tpl-actions">
     {#if editor.doc}

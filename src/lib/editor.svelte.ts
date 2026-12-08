@@ -1,5 +1,7 @@
 /*
- * Zustand der Werkstatt: geöffnete Vorlage, Auswahl, Rückgängig/Wiederholen und der Entwurf im Browser.
+ * Zustand des Editors: geöffnete Vorlage, Auswahl, Rückgängig/Wiederholen und der Entwurf im Browser.
+ * Der Editor bearbeitet entweder eine Vorlage (Formen und Blöcke) oder ein Bauwerk bzw. 3D-Modell (nur Blöcke).
+ * Rückgängig gilt für beides in der Reihenfolge, in der man es getan hat.
  * Die Vorlage wird direkt bearbeitet (tief reaktiv). Nach jeder abgeschlossenen Änderung (Ziehen beendet,
  * Feld verlassen, Teil hinzugefügt …) ruft die Oberfläche commit() auf: das merkt den Stand für „Rückgängig“.
  */
@@ -17,10 +19,11 @@ import type { AnimalDef } from '../core/types';
 import { download } from './download';
 import { chooseAnimal } from './state.svelte';
 import { library } from './templates.svelte';
+import { brush, redo as blockRedo, setTool, undo as blockUndo, type BrushCtx } from './brush.svelte';
 
 export type Sel = { kind: 'part' | 'eye' | 'nose'; i: number };
 export type ViewName = '3d' | 'front' | 'side' | 'top';
-export type EditorTab = 'parts' | 'figure' | 'source';
+export type EditorTab = 'parts' | 'blocks' | 'figure' | 'source';
 
 const STORE = 'tierstatue-werkstatt';
 const EYE_COLORS = EYES.map(e => e[0]);
@@ -33,6 +36,8 @@ interface Draft {
 
 export const editor = $state({
   open: false,
+  /** Bauwerk oder 3D-Modell, dessen Blöcke bearbeitet werden; null: die Vorlage in doc */
+  subject: null as string | null,
   doc: null as TemplateJSON | null,
   editing: null as string | null,
   sel: null as Sel | null,
@@ -44,6 +49,10 @@ export const editor = $state({
   /** alle Formen durchsichtig zeigen (sonst nur die gewählte) */
   shapes: true,
   tab: 'parts' as EditorTab,
+  /** rechte Leiste eingeklappt */
+  panelClosed: false,
+  /** nur bis zu dieser Ebene zeigen und bearbeiten; null: alle */
+  layer: null as number | null,
   canUndo: false,
   canRedo: false,
   /** Änderungen seit dem Öffnen bzw. dem letzten Übernehmen */
@@ -53,10 +62,16 @@ export const editor = $state({
 });
 
 let history = new History('');
+/* Reihenfolge der Schritte über Vorlage und Blöcke hinweg */
+let order: ('doc' | 'blocks')[] = [], undone: ('doc' | 'blocks')[] = [];
 
 function syncHistory() {
-  editor.canUndo = history.canUndo;
-  editor.canRedo = history.canRedo;
+  editor.canUndo = order.length > 0;
+  editor.canRedo = undone.length > 0;
+}
+function resetOrder() {
+  order = [];
+  undone = [];
 }
 
 const snapshot = () => JSON.stringify(editor.doc);
@@ -64,7 +79,7 @@ const snapshot = () => JSON.stringify(editor.doc);
 function persist() {
   try {
     if (!editor.doc) localStorage.removeItem(STORE);
-    else localStorage.setItem(STORE, JSON.stringify({ doc: editor.doc, editing: editor.editing, open: editor.open, dirty: editor.dirty }));
+    else localStorage.setItem(STORE, JSON.stringify({ doc: editor.doc, editing: editor.editing, open: editor.open && !editor.subject, dirty: editor.dirty }));
   } catch { /* Speicher voll oder gesperrt */ }
 }
 
@@ -87,6 +102,10 @@ function mayReplace() {
 }
 
 function start(doc: TemplateJSON, editing: string | null) {
+  editor.subject = null;
+  editor.layer = null;
+  setTool('select');
+  resetOrder();
   editor.doc = doc;
   editor.dirty = false;
   editor.editing = editing;
@@ -119,7 +138,22 @@ export function openFrom(def: AnimalDef) {
 
 /** Entwurf von früher weiterbearbeiten */
 export function resume() {
-  if (editor.doc) { editor.open = true; persist(); }
+  if (!editor.doc) return;
+  if (editor.subject) { editor.subject = null; resetOrder(); syncHistory(); }
+  editor.layer = null;
+  if (brush.tool !== 'select') setTool('select');
+  editor.open = true;
+  persist();
+}
+
+/** Blöcke eines Bauwerks oder 3D-Modells bearbeiten; die Vorlage im Entwurf bleibt unberührt */
+export function openSubject(id: string) {
+  editor.subject = id;
+  editor.layer = null;
+  if (brush.tool === 'select') setTool('add');
+  resetOrder();
+  syncHistory();
+  editor.open = true;
 }
 
 export function hasDraft() {
@@ -128,6 +162,7 @@ export function hasDraft() {
 
 export function close() {
   editor.open = false;
+  editor.subject = null;
   persist();
 }
 
@@ -136,8 +171,10 @@ export function discard() {
   editor.doc = null;
   editor.editing = null;
   editor.open = false;
+  editor.subject = null;
   editor.sel = null;
   history.reset('');
+  resetOrder();
   syncHistory();
   persist();
 }
@@ -146,8 +183,15 @@ export function discard() {
 export function commit() {
   if (!editor.doc) return;
   fitPreview();
-  if (history.push(snapshot())) { editor.dirty = true; persist(); }
+  if (history.push(snapshot())) { editor.dirty = true; persist(); order.push('doc'); undone = []; }
   editor.saveErrors = [];
+  syncHistory();
+}
+
+/** Ein Strich mit dem Block-Pinsel ist fertig */
+export function noteBlocks() {
+  order.push('blocks');
+  undone = [];
   syncHistory();
 }
 
@@ -159,8 +203,23 @@ function restore(s: string | null) {
   syncHistory();
   persist();
 }
-export const undo = () => restore(history.undo());
-export const redo = () => restore(history.redo());
+/** Letzten Schritt zurücknehmen, ob an der Vorlage oder an den Blöcken */
+export function undo(ctx: BrushCtx | null) {
+  const k = order.pop();
+  if (!k) return;
+  if (k === 'doc') restore(history.undo());
+  else if (ctx) blockUndo(ctx);
+  undone.push(k);
+  syncHistory();
+}
+export function redo(ctx: BrushCtx | null) {
+  const k = undone.pop();
+  if (!k) return;
+  if (k === 'doc') restore(history.redo());
+  else if (ctx) blockRedo(ctx);
+  order.push(k);
+  syncHistory();
+}
 
 /** Ganze Vorlage ersetzen (Quelltext) */
 export function replaceDoc(t: TemplateJSON) {
@@ -285,6 +344,7 @@ export function save(): boolean {
   }
   editor.editing = t.id;
   editor.dirty = false;
+  resetOrder();
   chooseAnimal(t.id);
   editor.saveErrors = [];
   close();
