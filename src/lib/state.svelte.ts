@@ -2,6 +2,7 @@
 
 import { defaultSettings, loadSettings, switchAnimal, validAnimalState } from '../core/settings';
 import { library, readFile } from './templates.svelte';
+import { forget } from './brush.svelte';
 
 /** Alle Einstellungen. Wird beim Start aus dem Browser-Speicher geladen. */
 export const settings = $state(loadSettings(library.all));
@@ -43,6 +44,7 @@ export function removeEntry(id: string) {
   if (settings.animal === id) chooseAnimal('cat');
   delete settings.per[id];
   library.remove(id);
+  forget(id);
   fileStatus.message = '';
   fileStatus.errors = [];
   fileStatus.notes = [];

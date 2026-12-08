@@ -8,9 +8,10 @@
   import { drawPlan, planGeom, planHit } from '../render/plan';
   import { settings, theme } from '../lib/state.svelte';
   import { clearProgress, markRows, plan, savePlan } from '../lib/plan.svelte';
+  import { applyTool, beginStroke, brush, endStroke, type BrushCtx } from '../lib/brush.svelte';
 
-  interface Props { R: BuildResult; layer: number; animal: string; compass: string }
-  let { R, layer = $bindable(), animal, compass }: Props = $props();
+  interface Props { R: BuildResult; ctx: BrushCtx | null; layer: number; animal: string; compass: string }
+  let { R, ctx, layer = $bindable(), animal, compass }: Props = $props();
 
   let canvas: HTMLCanvasElement;
   let boxW = $state(0);
@@ -55,15 +56,43 @@
     const r = canvas.getBoundingClientRect();
     return planHit(R, g, e.clientX - r.left, e.clientY - r.top);
   }
+  // Pinsel im Plan: Klicken oder Ziehen über Felder der aktuellen Ebene
+  let painting: { tool: 'add' | 'paint' | 'erase' | 'pick'; last: { x: number; z: number } | null } | null = null;
+  const PLAN_HINT = { add: 'Setzen füllt leere Felder', paint: 'Malen ersetzt Blöcke', erase: 'Entfernen leert Felder', pick: 'Pipette nimmt einen Block auf' };
+  /** Felder zwischen der letzten und der neuen Zeigerposition gehören mit zum Strich, auch bei schneller Maus */
+  function paintAt(cell: { x: number; z: number } | null) {
+    if (!painting || !ctx || !cell) return;
+    const a = painting.last ?? cell;
+    if (painting.last && a.x === cell.x && a.z === cell.z) return;
+    const n = Math.max(Math.abs(cell.x - a.x), Math.abs(cell.z - a.z), 1);
+    for (let t = painting.last ? 1 : 0; t <= n; t++)
+      applyTool(ctx, [Math.round(a.x + (cell.x - a.x) * t / n), layer, Math.round(a.z + (cell.z - a.z) * t / n)], painting.tool);
+    painting.last = cell;
+  }
   function move(e: PointerEvent) {
     const h = hitAt(e), row = h && 'row' in h ? h.row : null, cell = h && 'x' in h ? h : null;
     if (row !== hoverRow) hoverRow = row;
     if (cell?.x !== hover?.x || cell?.z !== hover?.z) hover = cell;
+    paintAt(cell);
   }
   function down(e: PointerEvent) {
     const h = hitAt(e);
     if (h && 'row' in h) { if (rowsHas[h.row]) toggleRow(h.row); }
-    else hover = h;
+    else {
+      hover = h;
+      if (h && brush.on && ctx && e.button === 0) {
+        const tool = e.altKey ? 'pick' : brush.tool;
+        if (tool === 'pick') { applyTool(ctx, [h.x, layer, h.z], 'pick'); return; }
+        canvas.setPointerCapture(e.pointerId);
+        beginStroke(ctx);
+        painting = { tool, last: null };
+        paintAt(h);
+      }
+    }
+  }
+  function up() {
+    if (painting && ctx) endStroke(ctx);
+    painting = null;
   }
   function key(e: KeyboardEvent) {
     if (e.key === 'ArrowUp' || e.key === 'PageUp') { e.preventDefault(); setLayer(layer + 1); }
@@ -149,7 +178,8 @@
   <div class="planbox" bind:clientWidth={boxW}>
     <canvas bind:this={canvas} tabindex="0" class:rowhot={hoverRow != null && rowsHas[hoverRow]}
       aria-label="Draufsicht der aktuellen Ebene, Norden oben. Pfeiltasten hoch und runter wechseln die Ebene."
-      onkeydown={key} onpointermove={move} onpointerdown={down}
+      class:brushing={brush.on && !!ctx}
+      onkeydown={key} onpointermove={move} onpointerdown={down} onpointerup={up} onpointercancel={up}
       onpointerleave={e => { hoverRow = null; if (e.pointerType === 'mouse') hover = null; }}></canvas>
   </div>
   <div class="legend">
@@ -166,6 +196,8 @@
         Spalte <b>{info.x + 1}</b> · Reihe <b>{info.z + 1}</b> ·
       {/if}
       {#if info.id}<b>{blockInfo(info.id).de}</b> <span class="mono">{fullId(info.id)}</span>{#if info.kind} · {info.kind}{/if}{:else}leer{/if}
+    {:else if brush.on && ctx}
+      Pinsel: {PLAN_HINT[brush.tool]}. Klicken oder Ziehen über die Felder dieser Ebene, Alt+Klick nimmt einen Block auf.
     {:else if pos}
       Schau im Spiel auf einen Block: F3 zeigt rechts unter „Targeted Block“ seine Koordinaten. Tippe hier auf ein Feld zum Vergleichen.
     {:else}

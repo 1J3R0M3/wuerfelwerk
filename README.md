@@ -82,6 +82,7 @@ src/
     blocks.ts      Blockkatalog mit Namen und Farben
     shapes.ts      Grundformen (Ellipsoid, Röhre, …)
     voxelize.ts    Modell → Blockraster mit Sockel und Drehung
+    brush.ts       Block-Pinsel: Änderungen am fertigen Raster, Strahl für die 3D-Ansicht
     commands.ts    Raster → Minecraft-Befehle
     materials.ts   Materialliste
     settings.ts    Standardwerte, Prüfen gespeicherter Werte
@@ -100,6 +101,18 @@ legacy/          alte Einzeldatei, dient als Referenz für den Vergleichstest
 Fertige Bauwerke aus WorldEdit (`.schem`), Litematica (`.litematic`), Strukturblöcken (`.nbt`) und MagicaVoxel (`.vox`)
 lassen sich laden, drehen und mit eigenen Blöcken versehen. 3D-Modelle (`.stl` aus dem 3D-Druck, `.obj`) werden in
 einer wählbaren Höhe in Blöcke umgerechnet. Details: [docs/IMPORT.md](docs/IMPORT.md).
+
+## Block-Pinsel
+
+Mit dem Knopf **„Pinsel“** in der Modell-Karte lassen sich einzelne Blöcke des fertigen Bauplans setzen, übermalen,
+entfernen oder mit der Pipette aufnehmen, in der 3D-Ansicht oder Feld für Feld im Ebenenplan. Das geht bei Tieren,
+eigenen Figuren, importierten Bauwerken und 3D-Modellen. Ebenenplan, Materialliste, Befehle und Export zeigen das
+Ergebnis. Rechte Maustaste dreht die Ansicht, `1`–`4` wechselt das Werkzeug, `Alt`+Klick nimmt einen Block auf,
+`Strg+Z`/`Strg+Y` macht rückgängig bzw. wiederholt.
+
+Die Änderungen bleiben im Browser gespeichert und gehören zur Figur, nicht zum Bildausschnitt: Blickrichtung, Sockel,
+Hohlbau und Blockwahl lassen sie an ihrem Platz. Größe, Breite, Länge, Kopfgröße und Optionen formen die Figur neu;
+dafür gibt es jeweils eigene Änderungen, und die Seite bietet an, zu den Einstellungen mit Änderungen zurückzuwechseln.
 
 ## Export
 

@@ -10,7 +10,8 @@ import type { BuildResult, BuildSettings, Subject } from '../core/types';
 import { buildStatue } from '../core/voxelize';
 import type { BuildReply, BuildRequest, SubjectSpec } from '../worker/handler';
 
-export interface Built { R: BuildResult; error: string | null }
+/** Ergebnis mit der Figur und den Einstellungen, aus denen es entstand */
+export interface Built { R: BuildResult; error: string | null; def: Subject; st: BuildSettings }
 
 const fallbackSettings = () => buildInput(defaultSettings(BUILTIN.cat));
 const message = (e: unknown) => e instanceof Error ? e.message : String(e);
@@ -18,9 +19,9 @@ const message = (e: unknown) => e instanceof Error ? e.message : String(e);
 /** Direkt bauen. Scheitert eine fremde Vorlage, gibt es die Katze und eine Meldung. */
 export function buildNow(def: Subject, st: BuildSettings): Built {
   try {
-    return { R: buildStatue(def, st), error: null };
+    return { R: buildStatue(def, st), error: null, def, st };
   } catch (e) {
-    return { R: buildStatue(BUILTIN.cat, fallbackSettings()), error: message(e) };
+    return { R: buildStatue(BUILTIN.cat, fallbackSettings()), error: message(e), def, st };
   }
 }
 
@@ -107,7 +108,7 @@ export class Builder {
       this.#sent.delete(r.missing);
       if (job && !this.#waiting) this.#waiting = job;
     } else {
-      this.built = { R: r.R, error: r.error };
+      if (job) this.built = { R: r.R, error: r.error, def: job.def, st: job.st };
     }
     this.busy = !!this.#waiting;
     this.#pump();

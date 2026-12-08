@@ -13,6 +13,7 @@
   import PixelIcon from './components/PixelIcon.svelte';
   import Editor from './components/editor/Editor.svelte';
   import { editor } from './lib/editor.svelte';
+  import { brushCtx } from './lib/brush.svelte';
 
   const DIR = { N: 'Norden', E: 'Osten', S: 'Süden', W: 'Westen' } as const;
   const TURN = { N: 'in Originalausrichtung', E: 'um 90° nach rechts gedreht', S: 'um 180° gedreht', W: 'um 90° nach links gedreht' } as const;
@@ -25,7 +26,9 @@
   $effect(() => builder.request(def, input));
   onDestroy(() => builder.destroy());
   const built = $derived(builder.built);
-  const R = $derived(built.R);
+  // Block-Pinsel: eigene Änderungen kommen auf das gebaute Raster, alles Weitere (Plan, Liste, Export) sieht das Ergebnis
+  const ctx = $derived(brushCtx(built));
+  const R = $derived(ctx?.R ?? built.R);
   const compass = $derived(def.kind === 'animal' ? `N ↑ · ${def.name} schaut nach ${DIR[settings.facing]}` : `N ↑ · ${TURN[settings.facing]}`);
   const title = $derived(def.kind === 'animal' ? def.title + 'statue' : def.name);
   // Kopf im Titel: Katze und Kuh haben ein eigenes Bild, alles andere bekommt Steinziegel
@@ -93,8 +96,8 @@
 
     <main>
       <section class="views">
-        <ModelView {R} {layer} {resetToken} busy={builder.busy} />
-        <LayerPlan {R} bind:layer animal={def.name} {compass} />
+        <ModelView {R} {ctx} {layer} {resetToken} busy={builder.busy} />
+        <LayerPlan {R} {ctx} bind:layer animal={def.name} {compass} />
       </section>
 
       <!-- zwei Spalten, die sich unabhängig füllen: keine Lücke, wenn eine Karte höher ist -->

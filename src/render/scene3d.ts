@@ -5,9 +5,10 @@
  */
 
 import {
-  BufferAttribute, BufferGeometry, CircleGeometry, Color, Mesh, MeshBasicMaterial, OrthographicCamera, Scene,
-  ShaderMaterial, Vector3, WebGLRenderer,
+  BoxGeometry, BufferAttribute, BufferGeometry, CircleGeometry, Color, EdgesGeometry, LineBasicMaterial, LineSegments, Mesh,
+  MeshBasicMaterial, OrthographicCamera, Scene, ShaderMaterial, Vector3, WebGLRenderer,
 } from 'three';
+import type { V3 } from '../core/brush';
 import type { BuildResult } from '../core/types';
 import { parseColor, type Theme } from './canvas';
 import type { IsoOptions } from './iso';
@@ -64,10 +65,26 @@ export function geometry(m: MeshData) {
   return g;
 }
 
+/** Vorschau des Pinsels: welcher Block wo entsteht, übermalt oder verschwindet */
+export interface BrushCursor { cell: V3; kind: 'add' | 'paint' | 'erase'; hex: string }
+
+export interface DrawExtra {
+  /**
+   * Bildausschnitt nach diesem Raster richten statt nach R. Beim Pinsel ist das das gebaute Raster:
+   * dann springt die Ansicht nicht, wenn Blöcke dazukommen oder wegfallen.
+   */
+  frame?: BuildResult;
+  cursor?: BrushCursor | null;
+}
+
 export interface Scene3D {
-  draw(R: BuildResult, o: IsoOptions, th: Theme, w: number, h: number): void;
+  draw(R: BuildResult, o: IsoOptions, th: Theme, w: number, h: number, extra?: DrawExtra): void;
+  /** Strahl unter einem Bildpunkt in Rasterkoordinaten (nach dem letzten draw) */
+  ray(px: number, py: number): { o: V3; d: V3 };
   dispose(): void;
 }
+
+const ERASE = '#e5484d';
 
 /** null, wenn der Browser kein WebGL kann; dann bleibt die Canvas-Ansicht */
 export function createScene3D(canvas: HTMLCanvasElement): Scene3D | null {
@@ -86,13 +103,20 @@ export function createScene3D(canvas: HTMLCanvasElement): Scene3D | null {
   const shadowMat = new MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.16, depthWrite: false });
   const shadow = new Mesh(new CircleGeometry(1, 48).rotateX(-Math.PI / 2), shadowMat);
   shadow.renderOrder = 1;
-  scene.add(ground, shadow, statue);
+  // Pinsel: halb durchsichtiger Block und Kanten
+  const box = new BoxGeometry(1, 1, 1), ghostMat = new MeshBasicMaterial({ transparent: true, depthWrite: false });
+  const lineMat = new LineBasicMaterial({ transparent: true });
+  const ghost = new Mesh(box, ghostMat), lines = new LineSegments(new EdgesGeometry(box), lineMat);
+  ghost.renderOrder = lines.renderOrder = 2;
+  ghost.visible = lines.visible = false;
+  scene.add(ground, shadow, statue, ghost, lines);
+  let size = { w: 1, h: 1 };
 
   // zuletzt gebaut: nur neu rechnen, was sich geändert hat
   let lastR: BuildResult | null = null, lastCut = -2, lastGround = '';
 
   return {
-    draw(R, o, th, w, h) {
+    draw(R, o, th, w, h, extra = {}) {
       const cut = o.cutLayer !== null, maxY = cut ? o.cutLayer! : R.H - 1;
       if (R !== lastR || (cut ? maxY : -1) !== lastCut) {
         statue.geometry.dispose();
@@ -109,14 +133,14 @@ export function createScene3D(canvas: HTMLCanvasElement): Scene3D | null {
       if (o.world) lastGround = gk;
 
       // Kamera wie die Canvas-Ansicht: gleiche Größe je Block, Mitte des Bauwerks leicht unter der Bildmitte
-      const { yaw, pitch, zoom } = o.view, cp = Math.cos(pitch), sp = Math.sin(pitch);
-      const s = Math.min(w, h) * 0.47 / (0.5 * Math.hypot(R.W, R.H, R.D)) * zoom;
+      const { yaw, pitch, zoom } = o.view, cp = Math.cos(pitch), sp = Math.sin(pitch), F = extra.frame ?? R;
+      const s = Math.min(w, h) * 0.47 / (0.5 * Math.hypot(F.W, F.H, F.D)) * zoom;
       camera.left = -w / 2 / s;
       camera.right = w / 2 / s;
       camera.top = (h / 2 + 6) / s;
       camera.bottom = -(h / 2 - 6) / s;
       camera.updateProjectionMatrix();
-      const target = new Vector3(R.W / 2, R.H / 2, R.D / 2);
+      const target = new Vector3(F.W / 2 + R.origin[0] - F.origin[0], F.H / 2 + R.origin[1] - F.origin[1], F.D / 2 + R.origin[2] - F.origin[2]);
       camera.position.copy(target).addScaledVector(new Vector3(-Math.sin(yaw) * cp, sp, -Math.cos(yaw) * cp), 1000);
       camera.up.set(0, 1, 0);
       camera.lookAt(target);
@@ -136,11 +160,36 @@ export function createScene3D(canvas: HTMLCanvasElement): Scene3D | null {
       shadow.scale.set(rim(R.W), 1, rim(R.D));
       shadow.position.set(R.W / 2, 0.02, R.D / 2);
 
+      const cur = extra.cursor;
+      ghost.visible = lines.visible = !!cur;
+      if (cur) {
+        const grow = cur.kind === 'add' ? 1 : 1.06, c = new Color(cur.kind === 'erase' ? ERASE : cur.hex);
+        ghost.position.set(cur.cell[0] + 0.5, cur.cell[1] + 0.5, cur.cell[2] + 0.5);
+        ghost.scale.setScalar(grow);
+        ghostMat.color = c;
+        ghostMat.opacity = cur.kind === 'erase' ? 0.4 : 0.6;
+        lines.position.copy(ghost.position);
+        lines.scale.setScalar(grow + 0.01);
+        const a = parseColor(cur.kind === 'erase' ? ERASE : th.accent);
+        lineMat.color = new Color(`rgb(${a[0]},${a[1]},${a[2]})`);
+        lineMat.opacity = 1;
+      }
+
+      size = { w, h };
       renderer.setPixelRatio(window.devicePixelRatio || 1);
       renderer.setSize(w, h, false);
       renderer.render(scene, camera);
     },
+    ray(px, py) {
+      const p = new Vector3((px / size.w) * 2 - 1, 1 - (py / size.h) * 2, -1).unproject(camera);
+      const d = camera.getWorldDirection(new Vector3());
+      return { o: [p.x, p.y, p.z], d: [d.x, d.y, d.z] };
+    },
     dispose() {
+      box.dispose();
+      lines.geometry.dispose();
+      ghostMat.dispose();
+      lineMat.dispose();
       statue.geometry.dispose();
       ground.geometry.dispose();
       shadow.geometry.dispose();
