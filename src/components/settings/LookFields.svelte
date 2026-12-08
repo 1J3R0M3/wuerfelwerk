@@ -35,4 +35,6 @@
 
 <SwapPanel roles={R.roles} hint={def.kind === 'animal'
   ? 'Für jeden Teil der Figur kannst du einen anderen Block nehmen. „Standard“ nutzt die Farbe aus Fell und Blockart.'
-  : 'Jede Blockart des Bauwerks lässt sich durch einen anderen Block ersetzen.'} />
+  : def.kind === 'mesh'
+    ? 'STL- und OBJ-Dateien haben keine Farben. Die ganze Figur besteht aus einem Block, den du hier wählst.'
+    : 'Jede Blockart des Bauwerks lässt sich durch einen anderen Block ersetzen.'} />

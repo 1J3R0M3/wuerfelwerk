@@ -3,6 +3,8 @@
 import type { Family } from '../core/blocks';
 import { EYES } from '../core/eyes';
 import { isBlock } from '../core/blocks';
+import { blockInfo } from '../core/blockinfo';
+import { MESH_BLOCK, MESH_ROLE } from '../core/mesh';
 import type { BuildResult, Facing, Settings, Subject } from '../core/types';
 
 export const FAMILY_OPTIONS: [Family, string][] = [['concrete', 'Beton'], ['wool', 'Wolle'], ['terracotta', 'Keramik']];
@@ -20,6 +22,7 @@ const label = <T extends string>(list: readonly (readonly [T, string])[], v: T) 
 /** „Katze · Sitzend · Um die Pfoten · 17 hoch · Nord“ */
 export function figureSummary(def: Subject, s: Settings, R: BuildResult): string {
   if (def.kind === 'structure') return [def.name, `${R.statueH} hoch`, label(TURN_OPTIONS, s.facing)].join(' · ');
+  if (def.kind === 'mesh') return [def.name, `${R.statueH} hoch`, `${R.statueW} × ${R.statueL}`, label(TURN_OPTIONS, s.facing)].join(' · ');
   const opts = def.options.map(o => label(o.choices, s.opts[o.key]));
   return [def.name, ...opts, `${R.statueH} hoch`, label(FACING_OPTIONS, s.facing)].join(' · ');
 }
@@ -29,6 +32,7 @@ export function lookSummary(def: Subject, s: Settings, R: BuildResult): string {
   const swapped = R.roles.filter(([l]) => isBlock(s.swaps[l])).length;
   const swaps = swapped ? `${swapped} ${swapped === 1 ? 'Block' : 'Blöcke'} getauscht` : '';
   if (def.kind === 'structure') return swaps || 'Originalblöcke';
+  if (def.kind === 'mesh') return swaps ? `Figur aus ${blockInfo(s.swaps[MESH_ROLE]).de}` : `Figur aus ${blockInfo(MESH_BLOCK).de}`;
   return [def.coats[s.coat]?.name, `Augen ${label(EYES, s.eyes)}`, label(FAMILY_OPTIONS, s.family), swaps].filter(Boolean).join(' · ');
 }
 

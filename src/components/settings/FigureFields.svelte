@@ -1,6 +1,6 @@
 <script lang="ts">
   /* Bereich „Figur“: was gebaut wird, Haltung, Größe, Ausrichtung */
-  import { RANGES, scaleRange } from '../../core/settings';
+  import { RANGES, scaleRange, subjectOptions } from '../../core/settings';
   import type { BuildResult, Option, Subject } from '../../core/types';
   import { chooseAnimal, settings } from '../../lib/state.svelte';
   import { library } from '../../lib/templates.svelte';
@@ -21,6 +21,8 @@
   <Segmented name="animal" label="Tier" options={animals} value={settings.animal} onchange={chooseAnimal} />
   {#if def.kind === 'structure'}
     <p class="hint">Gerade gewählt: Bauwerk <b>{def.name}</b>. Andere Bauwerke findest du im Reiter „Dateien“.</p>
+  {:else if def.kind === 'mesh'}
+    <p class="hint">Gerade gewählt: 3D-Modell <b>{def.name}</b>. Andere Modelle findest du im Reiter „Dateien“.</p>
   {/if}
 </div>
 
@@ -45,6 +47,22 @@
   <div class="grp">
     <div class="lbl">Blickrichtung</div>
     <Segmented name="facing" label="Blickrichtung" options={FACING_OPTIONS} bind:value={settings.facing} />
+  </div>
+{:else if def.kind === 'mesh'}
+  <RangeField id="meshH" label="Höhe" out="{R.statueH} Blöcke" range={RANGES.meshH} bind:value={settings.meshH} />
+  <RangeField id="width" label="Breite" out="{R.statueW} Blöcke · {pct(settings.width)}" range={RANGES.width} bind:value={settings.width} />
+  <RangeField id="length" label="Länge" out="{R.statueL} Blöcke · {pct(settings.length)}" range={RANGES.length} bind:value={settings.length} />
+  {#each subjectOptions(def) as o (def.id + o.key)}
+    <div class="grp">
+      <div class="lbl">{o.label}</div>
+      <Segmented name="opt-{o.key}" label={o.label} options={o.choices} value={settings.opts[o.key]}
+        onchange={v => (settings.opts[o.key] = v)} />
+      {#if o.hint}<p class="hint">{o.hint}</p>{/if}
+    </div>
+  {/each}
+  <div class="grp">
+    <div class="lbl">Drehung</div>
+    <Segmented name="facing" label="Drehung" options={TURN_OPTIONS} bind:value={settings.facing} />
   </div>
 {:else}
   <div class="grp">

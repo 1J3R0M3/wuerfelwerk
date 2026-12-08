@@ -30,7 +30,7 @@ export async function importStructure(bytes: Uint8Array, fileName: string): Prom
     if (root.Blocks instanceof Int8Array && 'Materials' in root)
       throw new ImportError('Das ist ein altes .schematic aus der Zeit vor Minecraft 1.13 mit Zahlen-IDs. Bitte mit WorldEdit oder Amulet als .schem speichern.');
     if (isCompound(root.Data) || isCompound(root.Level)) throw new ImportError('Das sieht nach einer Welt- oder Chunk-Datei aus, nicht nach einem Bauwerk.');
-    throw new ImportError('Unbekanntes Format. Unterstützt: .schem, .litematic, .nbt (Strukturblock) und .vox');
+    throw new ImportError('Unbekanntes Format. Unterstützt: .schem, .litematic, .nbt (Strukturblock), .vox sowie 3D-Modelle als .stl und .obj');
   } catch (e) {
     if (e instanceof ImportError || e instanceof NbtError) return { ok: false, errors: [e.message] };
     return { ok: false, errors: [`Die Datei konnte nicht gelesen werden: ${e instanceof Error ? e.message : String(e)}`] };

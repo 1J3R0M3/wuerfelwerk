@@ -4,7 +4,8 @@ import { isBlock, type ColorName } from './blocks';
 import { baseId, blockInfo } from './blockinfo';
 import { rotateState } from './blockstate';
 import { frac, noise3 } from './noise';
-import type { AnimalDef, BuildResult, BuildSettings, Coat, Model, Spot, StructureDef, Subject, Zone } from './types';
+import { MESH_BLOCK, MESH_ROLE, voxelizeMesh, type MeshUp } from './mesh';
+import type { AnimalDef, BuildResult, BuildSettings, Coat, MeshDef, Model, Spot, StructureDef, Subject, Zone } from './types';
 
 interface Voxel { zone: Zone; t?: number; x: number; y: number; z: number; i: number; j: number; k: number; inner?: boolean }
 
@@ -121,7 +122,23 @@ function bounds(cells: Cell[]) {
 
 /** Baut ein Tier aus einer Vorlage oder ein importiertes Bauwerk, mit Sockel, Hohlbau und Drehung */
 export function buildStatue(A: Subject, st: BuildSettings, opts: BuildOptions = {}): BuildResult {
-  return finish(A.kind === 'structure' ? structureFigure(A, st) : animalFigure(A, st, opts), st);
+  const fig = A.kind === 'structure' ? structureFigure(A, st) : A.kind === 'mesh' ? meshFigure(A, st) : animalFigure(A, st, opts);
+  return finish(fig, st);
+}
+
+/** 3D-Modell: in der gewählten Höhe in Blöcke umrechnen, alles aus einem Block */
+function meshFigure(M: MeshDef, st: BuildSettings): Figure {
+  const up: MeshUp = st.opts.up === 'y' || st.opts.up === 'x' || st.opts.up === 'z' ? st.opts.up : M.up;
+  const v = voxelizeMesh(M.positions, { up, height: st.meshH, width: st.width, length: st.length, thin: st.opts.thin !== 'drop' });
+  const swap = st.swaps[MESH_ROLE], id = isBlock(swap) ? swap : MESH_BLOCK;
+  const cells: Cell[] = [];
+  // leere Ebenen unten weglassen (z. B. eine Kugel berührt den Boden nur mit einem Punkt)
+  let lowest = v.H;
+  for (let p = 0; p < v.solid.length && lowest === v.H; p++) if (v.solid[p]) lowest = Math.floor(p / (v.W * v.D));
+  for (let j = lowest; j < v.H; j++) for (let k = 0; k < v.D; k++) for (let i = 0; i < v.W; i++)
+    if (v.solid[(j * v.D + k) * v.W + i]) cells.push([i, j - lowest, k, id]);
+  const roles: Roles = { [MESH_ROLE]: { n: cells.length, ids: { [MESH_BLOCK]: cells.length } } };
+  return { cells, roles, ...bounds(cells) };
 }
 
 /** Importiertes Bauwerk: feste Blöcke, „Blöcke selbst wählen“ je Blockart */

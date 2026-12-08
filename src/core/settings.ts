@@ -2,15 +2,21 @@
 
 import { COLORS, isBlock, type ColorName } from './blocks';
 import { EYES } from './eyes';
+import { meshOptions } from './mesh';
 import { MAX_SCALE } from './template/validate';
-import type { AnimalDefaults, AnimalMemory, BuildSettings, Settings, Subject } from './types';
+import type { AnimalDefaults, AnimalMemory, BuildSettings, OptionDef, Settings, Subject } from './types';
 
 /** Was gerade verfügbar ist: mitgelieferte und geladene Tiere, importierte Bauwerke */
 export type Registry = Record<string, Subject>;
 
-/** Startwerte für Optionen, Fell und Augen. Bauwerke haben nichts davon. */
+/** Knöpfe im Reiter „Figur“: Optionen der Vorlage, bei 3D-Modellen Achse und dünne Teile, bei Bauwerken keine */
+export const subjectOptions = (def: Subject): OptionDef[] =>
+  def.kind === 'animal' ? def.options : def.kind === 'mesh' ? meshOptions(def) : [];
+
+/** Startwerte für Optionen, Fell und Augen. Bauwerke und 3D-Modelle haben kein Fell und keine Augen. */
 export const subjectDefaults = (def: Subject): AnimalDefaults =>
-  def.kind === 'animal' ? def.defaults : { opts: {}, coat: '', eyes: 'black' };
+  def.kind === 'animal' ? def.defaults
+    : { opts: Object.fromEntries(subjectOptions(def).map(o => [o.key, o.default])), coat: '', eyes: 'black' };
 
 export const STORE_KEY = 'tierstatue-v2';
 /** Speicher der ersten Version: wird beim ersten Start übernommen */
@@ -21,6 +27,7 @@ export const DEFAULT_MAX_SCALE = 2.8;
 
 export const RANGES = {
   scale: { min: 0.8, max: DEFAULT_MAX_SCALE, step: 0.1 },
+  meshH: { min: 4, max: 128, step: 1 },
   head: { min: 0.8, max: 1.4, step: 0.05 },
   width: { min: 0.5, max: 1.5, step: 0.05 },
   length: { min: 0.5, max: 1.5, step: 0.05 },
@@ -50,7 +57,7 @@ export function defaultSettings(def: Subject): Settings {
   const d = subjectDefaults(def);
   return {
     animal: def.id, opts: { ...d.opts }, coat: d.coat, eyes: d.eyes,
-    scale: 1.2, width: 1, length: 1, family: 'concrete', head: 1.0, facing: 'N', hollow: false,
+    scale: 1.2, meshH: 24, width: 1, length: 1, family: 'concrete', head: 1.0, facing: 'N', hollow: false,
     pedestal: true, pedShape: 'rect', pedSize: 'auto', pedMargin: 1, pedW: 20, pedD: 20, pedH: 1, pedMat: 'stone_bricks',
     seed: 7, slash: true, cut: false, world: true, per: {}, swaps: {},
   };
@@ -64,13 +71,13 @@ const isEye = (v: unknown): v is ColorName => EYES.some(e => e[0] === v);
 /** Optionen, Fell, Augen und Größe müssen zum Tier passen (z. B. Kuh mit Größe 3,3 → Katze höchstens 2,8) */
 export function validAnimalState<T extends Pick<Settings, 'opts' | 'coat' | 'eyes'> & { scale?: number }>(s: T, def: Subject): T {
   if (typeof s.scale === 'number') s.scale = clampScale(s.scale, def);
-  if (def.kind === 'structure') { s.opts = {}; return s; }
   const opts: Record<string, string> = {};
-  for (const o of def.options) {
+  for (const o of subjectOptions(def)) {
     const v = s.opts?.[o.key];
     opts[o.key] = o.choices.some(c => c[0] === v) ? v : o.default;
   }
   s.opts = opts;
+  if (def.kind !== 'animal') return s;
   if (!Object.hasOwn(def.coats, s.coat)) s.coat = def.defaults.coat;
   if (!isEye(s.eyes)) s.eyes = def.defaults.eyes;
   return s;
@@ -140,16 +147,16 @@ export function switchAnimal(s: Settings, a: string, reg: Registry) {
   s.per[s.animal] = { opts: { ...s.opts }, coat: s.coat, eyes: s.eyes, swaps: s.swaps };
   s.animal = a;
   const def = reg[a], mem = s.per[a], d = subjectDefaults(def);
-  // Bauwerke haben kein Fell und keine Augen: die bisherigen Werte bleiben einfach stehen
-  const base = def.kind === 'animal' ? { opts: { ...d.opts }, coat: d.coat, eyes: d.eyes } : { opts: {} };
-  Object.assign(s, base, { swaps: {} }, mem ? (def.kind === 'animal' ? { ...mem, opts: { ...mem.opts } } : { swaps: mem.swaps }) : {});
+  // Bauwerke und 3D-Modelle haben kein Fell und keine Augen: die bisherigen Werte bleiben einfach stehen
+  const base = def.kind === 'animal' ? { opts: { ...d.opts }, coat: d.coat, eyes: d.eyes } : { opts: { ...d.opts } };
+  Object.assign(s, base, { swaps: {} }, mem ? (def.kind === 'animal' ? { ...mem, opts: { ...mem.opts } } : { opts: { ...mem.opts }, swaps: mem.swaps }) : {});
   validAnimalState(s, def);
 }
 
 /** Nur was das Bauwerk verändert, als einfache Kopie (ohne Ansichtsoptionen) */
 export function buildInput(s: Settings): BuildSettings {
   return {
-    animal: s.animal, opts: { ...s.opts }, coat: s.coat, eyes: s.eyes, scale: s.scale, width: s.width, length: s.length, family: s.family, head: s.head,
+    animal: s.animal, opts: { ...s.opts }, coat: s.coat, eyes: s.eyes, scale: s.scale, meshH: s.meshH, width: s.width, length: s.length, family: s.family, head: s.head,
     facing: s.facing, hollow: s.hollow, pedestal: s.pedestal, pedShape: s.pedShape, pedSize: s.pedSize,
     pedMargin: s.pedMargin, pedW: s.pedW, pedD: s.pedD, pedH: s.pedH, pedMat: s.pedMat, seed: s.seed, swaps: { ...s.swaps },
   };

@@ -7,18 +7,19 @@ import { BUILTIN, EYES } from '../core/animals';
 import { compileTemplate } from '../core/template/compile';
 import type { TemplateJSON } from '../core/template/format';
 import { validateTemplate } from '../core/template/validate';
-import type { AnimalDef, BuildResult, BuildSettings, StructureDef, Subject } from '../core/types';
+import type { AnimalDef, BuildResult, BuildSettings, MeshDef, StructureDef, Subject } from '../core/types';
 import { buildStatue } from '../core/voxelize';
 
 /**
  * Was gebaut wird. Funktionen lassen sich nicht an den Worker schicken, deshalb geht bei Vorlagen das JSON hinüber
- * und bei Bauwerken das Raster. Jede Fassung hat einen eigenen Schlüssel; der Worker merkt sich die letzten,
+ * bei Bauwerken das Raster und bei 3D-Modellen die Dreiecke. Jede Fassung hat einen eigenen Schlüssel; der Worker merkt sich die letzten,
  * danach reicht der Schlüssel allein.
  */
 export type SubjectSpec =
   | { kind: 'builtin'; id: string }
   | { kind: 'template'; key: string; source: TemplateJSON }
   | { kind: 'structure'; key: string; structure: Omit<StructureDef, 'bytes'> }
+  | { kind: 'mesh'; key: string; mesh: Omit<MeshDef, 'bytes'> }
   | { kind: 'cached'; key: string };
 
 export interface BuildRequest {
@@ -64,6 +65,8 @@ export function createHandler() {
       }
       case 'structure':
         return remember(spec.key, { ...spec.structure, bytes: new Uint8Array(0) });
+      case 'mesh':
+        return remember(spec.key, { ...spec.mesh, bytes: new Uint8Array(0) });
     }
   }
 

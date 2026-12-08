@@ -18,7 +18,7 @@
   const TABS: { id: Id; title: string }[] = [
     { id: 'figure', title: 'Figur' }, { id: 'look', title: 'Aussehen' }, { id: 'build', title: 'Bauen' }, { id: 'files', title: 'Dateien' },
   ];
-  const files = $derived(library.custom.length + library.structures.length);
+  const files = $derived(library.custom.length + library.structures.length + library.meshes.length);
   const summary = $derived.by(() => {
     switch (tab) {
       case 'figure': return figureSummary(def, settings, R);

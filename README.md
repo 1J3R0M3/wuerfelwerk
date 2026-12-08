@@ -1,6 +1,6 @@
 # Tierstatue – Bauvorlagen für Minecraft
 
-Browser-Tool, das Tierstatuen (Katze, Kuh) als Minecraft-Bauplan erzeugt: 3D-Vorschau auf Flachland, Ebenenplan,
+Browser-Tool, das Tierstatuen (Katze, Kuh) und Figuren aus 3D-Modellen (`.stl`, `.obj`) als Minecraft-Bauplan erzeugt: 3D-Vorschau auf Flachland, Ebenenplan,
 Materialliste und `fill`/`setblock`-Befehle. Gebaut mit Vite, Svelte 5 und TypeScript.
 
 Die Berechnung läuft in einem Web Worker, die Seite bleibt also auch bei großen Statuen bedienbar. Die 3D-Vorschau
@@ -73,6 +73,7 @@ src/
   core/          reine Logik ohne Oberfläche, gut testbar
     template/      Vorlagenformat, Formel-Parser, Prüfung, Übersetzung
     import/        .schem, .litematic, .nbt und .vox einlesen
+    mesh/          3D-Modelle (.stl, .obj) einlesen und in Blöcke umrechnen
     nbt.ts         NBT lesen und schreiben
     export.ts      .schem, .litematic und .nbt schreiben
     blockinfo.ts   Name und Farbe für beliebige Blöcke
@@ -96,7 +97,8 @@ legacy/          alte Einzeldatei, dient als Referenz für den Vergleichstest
 ## Bauwerke importieren
 
 Fertige Bauwerke aus WorldEdit (`.schem`), Litematica (`.litematic`), Strukturblöcken (`.nbt`) und MagicaVoxel (`.vox`)
-lassen sich laden, drehen und mit eigenen Blöcken versehen. Details: [docs/IMPORT.md](docs/IMPORT.md).
+lassen sich laden, drehen und mit eigenen Blöcken versehen. 3D-Modelle (`.stl` aus dem 3D-Druck, `.obj`) werden in
+einer wählbaren Höhe in Blöcke umgerechnet. Details: [docs/IMPORT.md](docs/IMPORT.md).
 
 ## Export
 

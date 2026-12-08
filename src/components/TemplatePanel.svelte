@@ -1,5 +1,6 @@
 <script lang="ts">
   import { FORMAT_LABEL } from '../core/import';
+  import { MESH_FORMAT_LABEL } from '../core/mesh';
   import type { Subject } from '../core/types';
   import { downloadTemplate, library } from '../lib/templates.svelte';
   import { addFile, chooseAnimal, fileStatus, removeEntry, settings } from '../lib/state.svelte';
@@ -19,6 +20,7 @@
   <p class="hint">
     Lade weitere Tiere als Vorlage (<code>.json</code>) oder fertige Bauwerke aus WorldEdit (<code>.schem</code>),
     Litematica (<code>.litematic</code>), Strukturblöcken (<code>.nbt</code>) oder MagicaVoxel (<code>.vox</code>).
+    3D-Modelle (<code>.stl</code>, <code>.obj</code>), z. B. von Printables oder Thingiverse, werden in Blöcke umgerechnet.
     Du kannst die Datei auch einfach auf die Seite ziehen.
   </p>
   <div class="tpl-actions">
@@ -27,7 +29,7 @@
       <button type="button" class="btn small" onclick={() => downloadTemplate(def)} title="Als Ausgangspunkt für ein eigenes Tier">„{def.name}“ als Vorlage</button>
     {/if}
   </div>
-  <input type="file" accept=".json,.schem,.litematic,.nbt,.vox,application/json" hidden bind:this={input} onchange={picked}>
+  <input type="file" accept=".json,.schem,.litematic,.nbt,.vox,.stl,.obj,application/json" hidden bind:this={input} onchange={picked}>
 
   {#if fileStatus.message}
     <div class="tpl-msg" class:bad={fileStatus.errors.length} role="status">
@@ -52,6 +54,20 @@
     </ul>
   {/if}
 
+  {#if library.meshes.length}
+    <div class="lbl">3D-Modelle</div>
+    <ul class="tpl-list" aria-label="3D-Modelle">
+      {#each library.meshes as d (d.id)}
+        <li class:current={settings.animal === d.id}>
+          <button type="button" class="tpl-pick" onclick={() => chooseAnimal(d.id)} aria-pressed={settings.animal === d.id}>
+            <b>{d.name}</b><span class="muted"> · {MESH_FORMAT_LABEL[d.format]}</span>
+          </button>
+          <button type="button" class="btn small" onclick={() => removeEntry(d.id)} aria-label="3D-Modell {d.name} entfernen">Entfernen</button>
+        </li>
+      {/each}
+    </ul>
+  {/if}
+
   {#if library.custom.length}
     <div class="lbl">Eigene Tiere</div>
     <ul class="tpl-list" aria-label="Eigene Vorlagen">
@@ -64,7 +80,12 @@
     </ul>
   {/if}
 
-  {#if def.kind === 'structure'}
+  {#if def.kind === 'mesh'}
+    <p class="hint">
+      <b>{def.name}:</b> 3D-Modell ({MESH_FORMAT_LABEL[def.format]}) mit {def.triCount.toLocaleString('de-DE')} Dreiecken.
+      Höhe, Achse und dünne Teile stellst du im Reiter „Figur“ ein, den Block im Reiter „Aussehen“.
+    </p>
+  {:else if def.kind === 'structure'}
     <p class="hint">
       <b>{def.name}:</b> {FORMAT_LABEL[def.format]}, {def.blockCount.toLocaleString('de-DE')} Blöcke, {def.palette.length - 1} verschiedene Zustände.
       {#if def.author}Von {def.author}.{/if}

@@ -83,6 +83,10 @@ export class Builder {
     if (this.#sent.has(key)) return { kind: 'cached', key };
     this.#sent.add(key);
     if (def.kind === 'animal') return { kind: 'template', key, source: def.source };
+    if (def.kind === 'mesh') {
+      const { bytes: _bytes, ...mesh } = def;
+      return { kind: 'mesh', key, mesh };
+    }
     const { bytes: _bytes, ...structure } = def;
     return { kind: 'structure', key, structure };
   }
