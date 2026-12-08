@@ -5,6 +5,9 @@ import { loadTemplate } from '../src/core/template';
 import { buildStatue } from '../src/core/voxelize';
 import { buildInput, defaultSettings } from '../src/core/settings';
 import cat from '../src/templates/cat.json';
+import { BUILTIN } from '../src/core/animals';
+import { optionCombos } from '../src/core/template/compile';
+import { FORMAT } from '../src/core/template/format';
 
 describe('Formeln', () => {
   const ev = (s: string, env = {}) => compileExpr(s)(env);
@@ -31,6 +34,22 @@ const clone = () => structuredClone(cat) as unknown as Loose;
 describe('Vorlagen prüfen', () => {
   it('mitgelieferte Vorlagen sind gültig', () => {
     expect(loadTemplate(cat).ok).toBe(true);
+  });
+  it('Vorlagen mit dem alten Formatnamen „tierstatue-vorlage“ laden weiter und bekommen den neuen', () => {
+    const r = loadTemplate({ ...structuredClone(cat), format: 'tierstatue-vorlage' });
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.def.source.format).toBe(FORMAT);
+    expect(loadTemplate({ ...structuredClone(cat), format: 'katzenstatue' }).ok).toBe(false);
+  });
+  it('alle mitgelieferten Figuren bauen sich in jeder Variante', () => {
+    expect(Object.keys(BUILTIN).length).toBeGreaterThanOrEqual(10);
+    for (const def of Object.values(BUILTIN)) {
+      expect(def.source.format, def.id).toBe(FORMAT);
+      for (const opts of optionCombos(def)) {
+        const R = buildStatue(def, { ...buildInput(defaultSettings(def)), opts, pedestal: false });
+        expect(R.total, `${def.id} ${JSON.stringify(opts)}`).toBeGreaterThan(100);
+      }
+    }
   });
   it('Beispiel-Schwein ist gültig und baut sich', () => {
     const pig = JSON.parse(readFileSync(new URL('../beispiele/schwein.wuerfelwerk.json', import.meta.url), 'utf8'));

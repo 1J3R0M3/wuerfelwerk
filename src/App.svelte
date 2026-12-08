@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy, untrack } from 'svelte';
+  import { onDestroy, onMount, untrack } from 'svelte';
   import { buildInput, saveSettings } from './core/settings';
   import { Builder } from './lib/builder.svelte';
   import { resetSettings, settings, subject } from './lib/state.svelte';
@@ -11,11 +11,12 @@
   import Commands from './components/Commands.svelte';
   import ExportCard from './components/ExportCard.svelte';
   import PixelIcon from './components/PixelIcon.svelte';
-  import Editor from './components/editor/Editor.svelte';
+  import SiteNav from './components/SiteNav.svelte';
   import { editor, loadFile } from './lib/editor.svelte';
   import LoadOverlay from './components/LoadOverlay.svelte';
   import { brushCtx } from './lib/brush.svelte';
   import { library } from './lib/templates.svelte';
+  import { currentPage, startRouting, syncUrl } from './lib/route.svelte';
 
   const DIR = { N: 'Norden', E: 'Osten', S: 'Süden', W: 'Westen' } as const;
   const TURN = { N: 'in Originalausrichtung', E: 'um 90° nach rechts gedreht', S: 'um 180° gedreht', W: 'um 90° nach links gedreht' } as const;
@@ -47,6 +48,17 @@
 
   $effect(() => saveSettings($state.snapshot(settings)));
 
+  /* Unterseiten: Bauplan (#/) und Editor (#/editor). Der Editor wird erst beim ersten Öffnen geladen. */
+  onMount(startRouting);
+  $effect(syncUrl);
+  const page = $derived(currentPage());
+  let editorModule: Promise<typeof import('./components/editor/Editor.svelte')> | null = null;
+  const loadEditor = () => (editorModule ??= import('./components/editor/Editor.svelte'));
+  $effect(() => {
+    const name = page.name === 'editor' ? (editor.subject ? library.all[editor.subject]?.name : editor.doc?.name) : title;
+    document.title = page.name === 'editor' ? `${name ?? 'Editor'} – Editor · Würfelwerk` : `${name} – Würfelwerk · Bauvorlagen für Minecraft`;
+  });
+
   function reset() {
     resetSettings();
     resetToken++;
@@ -72,10 +84,17 @@
 
 <svelte:window ondragover={e => { if (!editor.open) over(e); }} ondragleave={e => { if (!e.relatedTarget) dragging = false; }} ondrop={e => { if (!editor.open) drop(e); }} />
 
-{#if editor.open && (editor.subject ? Object.hasOwn(library.all, editor.subject) : editor.doc)}
-  <Editor />
+{#if page.name === 'editor'}
+  {#await loadEditor()}
+    <p class="editor-loading" role="status">Editor wird geladen …</p>
+  {:then { default: Editor }}
+    <Editor />
+  {:catch e}
+    <p class="banner" role="alert">Der Editor ließ sich nicht laden: {e instanceof Error ? e.message : String(e)}. <a href="#/">Zurück zum Bauplan</a></p>
+  {/await}
 {:else}
 <div class="wrap" class:dropping={dragging}>
+  <SiteNav page="plan" />
   <header class="top">
     <div class="brand">
       <PixelIcon name={head} size={48} />
@@ -84,7 +103,7 @@
       {:else}
         <h1>{def.name} <span>Bauplan</span></h1>
       {/if}
-      <p><b class="maker">Würfelwerk</b> · Bauvorlage für Minecraft, Ebene für Ebene von unten nach oben.</p>
+      <p>Bauvorlage für Minecraft, Ebene für Ebene von unten nach oben.</p>
     </div>
     <Stats {R} />
   </header>
@@ -122,3 +141,7 @@
 {/if}
 
 <LoadOverlay />
+
+<style>
+  .editor-loading { position: fixed; inset: 0; display: grid; place-items: center; margin: 0; color: var(--muted); }
+</style>

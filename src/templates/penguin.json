@@ -1,0 +1,40 @@
+{
+  "format": "wuerfelwerk-vorlage",
+  "version": 1,
+  "id": "penguin",
+  "name": "Pinguin",
+  "title": "Pinguin",
+  "author": "Würfelwerk",
+  "description": "Stehender Pinguin mit angelegten oder ausgebreiteten Flossen, als Kaiser-, Adelie- oder Babypinguin.",
+  "options": [
+    { "key": "wings", "label": "Flossen", "choices": [["down", "Angelegt"], ["out", "Ausgebreitet"]], "default": "down" }
+  ],
+  "defaults": { "coat": "emperor", "eyes": "black" },
+  "vars": [
+    { "set": {
+      "thin": "step*0.55",
+      "headCy": "8.6 + 1.0*hs",
+      "headZ": -0.3,
+      "finR": "max(0.5, thin)"
+    } }
+  ],
+  "parts": [
+    { "zone": "beak", "shape": "ellipsoid", "center": [0, "headCy - 0.35*hs", "headZ - 1.95*hs"], "radius": ["0.45*hs", "0.35*hs", "0.85*hs"] },
+    { "zone": "head", "shape": "ellipsoid", "center": [0, "headCy", "headZ"], "radius": ["1.85*hs", "1.7*hs", "1.8*hs"],
+      "subzones": [{ "zone": "face", "where": { "zMax": "headZ - 0.9*hs", "yMin": "headCy - 0.25*hs", "yMax": "headCy + 0.9*hs", "absXMin": "0.3*hs" } }] },
+
+    { "zone": "wing", "when": { "wings": "down" }, "shape": "ellipsoid", "mirror": true, "center": [2.55, 5.2, 0.3], "radius": ["finR", 2.6, 1.0] },
+    { "zone": "wing", "when": { "wings": "out" }, "shape": "tube", "mirror": true, "points": [[2.0, 7.0, 0.3], [3.4, 5.9, 0.3], [4.4, 4.6, 0.2]], "radius": "finR" },
+    { "zone": "foot", "shape": "ellipsoid", "mirror": true, "center": [1.0, 0.35, -2.1], "radius": [0.85, 0.35, 1.1] },
+    { "id": "body", "zone": "body", "shape": "ellipsoid", "center": [0, 4.7, 0.2], "radius": [2.6, 4.7, 2.4], "flatBottom": 0.5,
+      "subzones": [{ "zone": "chest", "where": { "zMax": -0.5, "absXMax": 1.9 } }] }
+  ],
+  "eyes": { "on": ["face", "head"], "spots": [{ "x": "0.75*hs", "y": "headCy + 0.35*hs", "rx": "0.3*hs", "ry": "0.32*hs", "mirror": true }] },
+  "zoneLabels": { "beak": "Schnabel", "wing": "Flossen", "foot": "Füße" },
+  "coats": {
+    "emperor": { "name": "Kaiserpinguin", "fur": "black", "nose": "black", "map": { "chest": "white", "face": "yellow", "beak": "orange", "foot": "gray" } },
+    "adelie": { "name": "Adeliepinguin", "fur": "black", "nose": "black", "map": { "chest": "white", "face": "white", "beak": "black", "foot": "pink" } },
+    "baby": { "name": "Küken", "fur": "gray", "nose": "black", "map": { "chest": "light_gray", "face": "white", "beak": "black", "foot": "gray" } },
+    "blue": { "name": "Zwergpinguin", "fur": "blue", "nose": "black", "map": { "chest": "white", "face": "light_blue", "beak": "black", "foot": "pink" } }
+  }
+}

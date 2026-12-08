@@ -1,0 +1,51 @@
+{
+  "format": "wuerfelwerk-vorlage",
+  "version": 1,
+  "id": "chicken",
+  "name": "Huhn",
+  "title": "Hühner",
+  "author": "Würfelwerk",
+  "description": "Stehendes oder brütendes Huhn mit Kamm, Schnabel und vier Gefiedern.",
+  "maxScale": 4,
+  "options": [
+    { "key": "pose", "label": "Haltung", "choices": [["stand", "Stehend"], ["nest", "Brütend"]], "default": "stand" }
+  ],
+  "defaults": { "coat": "white", "eyes": "black" },
+  "vars": [
+    { "when": { "pose": "stand" }, "set": { "bodyY": 4.4, "headCy": 7.9 } },
+    { "when": { "pose": "nest" }, "set": { "bodyY": 2.4, "headCy": 5.8 } },
+    { "set": {
+      "thin": "step*0.55",
+      "headZ": -1.9,
+      "legR": "max(0.4, thin)"
+    } }
+  ],
+  "parts": [
+    { "zone": "beak", "shape": "ellipsoid", "center": [0, "headCy - 0.15*hs", "headZ - 1.45*hs"], "radius": ["0.5*hs", "0.4*hs", "0.7*hs"] },
+    { "zone": "wattle", "shape": "ellipsoid", "center": [0, "headCy - 0.85*hs", "headZ - 1.05*hs"], "radius": ["max(0.35*hs, thin)", "0.55*hs", "max(0.35*hs, thin)"] },
+    { "zone": "comb", "shape": "ellipsoid", "center": [0, "headCy + 1.35*hs", "headZ - 0.1*hs"], "radius": ["max(0.35*hs, thin)", "0.65*hs", "1.0*hs"] },
+    { "zone": "head", "shape": "ellipsoid", "center": [0, "headCy", "headZ"], "radius": ["1.25*hs", "1.35*hs", "1.3*hs"] },
+    { "zone": "neck", "shape": "tube", "points": [[0, "bodyY + 1.0", -1.1], [0, "headCy - 0.6", "headZ + 0.2"]], "radius": 1.05 },
+
+    { "zone": "wing", "shape": "ellipsoid", "mirror": true, "center": [2.0, "bodyY + 0.3", 0.9], "radius": [0.6, 1.4, 2.1] },
+    { "zone": "tail", "shape": "ellipsoid", "center": [0, "bodyY + 1.9", 3.2], "radius": [1.1, 1.9, 1.0] },
+    { "zone": "foot", "when": { "pose": "stand" }, "shape": "ellipsoid", "mirror": true, "center": [0.85, 0.3, -0.3], "radius": [0.6, 0.3, 1.0] },
+    { "zone": "leg", "when": { "pose": "stand" }, "shape": "tube", "mirror": true, "points": [[0.85, 0.4, 0.4], [0.85, 2.8, 0.6]], "radius": "legR" },
+    { "zone": "nest", "when": { "pose": "nest" }, "shape": "superellipsoid", "center": [0, 0.9, 0.6], "radius": [3.6, 0.9, 4.2], "power": 2.6 },
+    { "id": "body", "zone": "body", "shape": "ellipsoid", "center": [0, "bodyY", 0.6], "radius": [2.2, 2.1, 2.8],
+      "subzones": [{ "zone": "chest", "where": { "zMax": -1.0 } }] }
+  ],
+  "eyes": { "on": ["head"], "spots": [{ "x": "0.75*hs", "y": "headCy + 0.3*hs", "rx": "0.28*hs", "ry": "0.28*hs", "mirror": true }] },
+  "zoneLabels": { "beak": "Schnabel", "comb": "Kamm", "wattle": "Kehllappen", "wing": "Flügel", "foot": "Füße", "nest": "Nest" },
+  "coats": {
+    "white": { "name": "Weiß", "fur": "white", "nose": "orange",
+      "map": { "beak": "yellow", "comb": "red", "wattle": "red", "leg": "yellow", "foot": "yellow", "nest": "yellow" } },
+    "brown": { "name": "Braun", "fur": "brown", "nose": "orange",
+      "map": { "beak": "yellow", "comb": "red", "wattle": "red", "leg": "yellow", "foot": "yellow", "tail": "black", "chest": "orange", "nest": "yellow" } },
+    "black": { "name": "Schwarz", "fur": "black", "nose": "orange",
+      "map": { "beak": "gray", "comb": "red", "wattle": "red", "leg": "gray", "foot": "gray", "nest": "yellow" } },
+    "speckled": { "name": "Gesprenkelt", "fur": "white", "patches": [["black", 0, 0.3]], "patchScale": 1.0,
+      "patchSkip": ["beak", "comb", "wattle", "leg", "foot", "nest"], "nose": "orange",
+      "map": { "beak": "yellow", "comb": "red", "wattle": "red", "leg": "yellow", "foot": "yellow", "nest": "yellow" } }
+  }
+}

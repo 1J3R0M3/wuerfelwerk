@@ -1,0 +1,52 @@
+{
+  "format": "wuerfelwerk-vorlage",
+  "version": 1,
+  "id": "sheep",
+  "name": "Schaf",
+  "title": "Schaf",
+  "author": "Würfelwerk",
+  "description": "Stehendes oder grasendes Schaf, wollig oder frisch geschoren, in fünf Farben.",
+  "maxScale": 3.6,
+  "options": [
+    { "key": "pose", "label": "Haltung", "choices": [["stand", "Stehend"], ["graze", "Grasend"]], "default": "stand" },
+    { "key": "wool", "label": "Wolle", "choices": [["full", "Wollig"], ["shorn", "Geschoren"]], "default": "full" }
+  ],
+  "defaults": { "coat": "white", "eyes": "black" },
+  "vars": [
+    { "when": { "pose": "stand" }, "set": { "headCy": 6.6, "headZ": -4.9 } },
+    { "when": { "pose": "graze" }, "set": { "headCy": 2.4, "headZ": -5.2 } },
+    { "set": {
+      "thin": "step*0.55",
+      "mCy": "headCy - 0.75*hs",
+      "mZ": "headZ - 1.15*hs"
+    } }
+  ],
+  "parts": [
+    { "zone": "muzzle", "shape": "ellipsoid", "center": [0, "mCy", "mZ"], "radius": ["0.85*hs", "0.75*hs", "0.75*hs"] },
+    { "zone": "wool", "when": { "wool": "full" }, "shape": "ellipsoid", "center": [0, "headCy + 1.0*hs", "headZ + 0.35*hs"], "radius": ["1.35*hs", "0.85*hs", "1.2*hs"] },
+    { "zone": "ear", "shape": "ellipsoid", "mirror": true, "center": ["1.55*hs", "headCy + 0.35*hs", "headZ + 0.35*hs"],
+      "radius": ["0.75*hs", "max(0.3*hs, thin)", "max(0.42*hs, thin)"] },
+    { "zone": "head", "shape": "ellipsoid", "center": [0, "headCy", "headZ"], "radius": ["1.25*hs", "1.45*hs", "1.45*hs"] },
+    { "zone": "neck", "when": { "pose": "graze" }, "shape": "tube", "points": [[0, 5.2, -2.6], [0, 3.4, -4.4]], "radius": 1.25 },
+
+    { "zone": "leg", "shape": "tube", "mirror": true, "points": [[1.35, 0.3, -2.6], [1.35, 3.4, -2.6]], "radius": 0.72,
+      "subzones": [{ "zone": "hoof", "where": { "yMax": 0.9 } }] },
+    { "zone": "leg", "shape": "tube", "mirror": true, "points": [[1.35, 0.3, 3.0], [1.35, 3.4, 3.0]], "radius": 0.72,
+      "subzones": [{ "zone": "hoof", "where": { "yMax": 0.9 } }] },
+    { "zone": "wool", "when": { "wool": "full" }, "shape": "ellipsoid", "center": [0, 5.3, 4.6], "radius": [0.85, 0.9, 0.75] },
+    { "zone": "tail", "when": { "wool": "shorn" }, "shape": "ellipsoid", "center": [0, 5.0, 4.1], "radius": [0.6, 0.8, 0.6] },
+
+    { "id": "body", "zone": "wool", "when": { "wool": "full" }, "shape": "superellipsoid", "center": [0, 4.9, 0.3], "radius": [3.0, 2.6, 4.3], "power": 2.3 },
+    { "id": "body", "zone": "body", "when": { "wool": "shorn" }, "shape": "superellipsoid", "center": [0, 4.6, 0.3], "radius": [2.2, 1.9, 3.7], "power": 2.2 }
+  ],
+  "eyes": { "on": ["head"], "spots": [{ "x": "0.72*hs", "y": "headCy + 0.25*hs", "rx": "0.3*hs", "ry": "0.3*hs", "mirror": true }] },
+  "nose": { "on": ["muzzle"], "spots": [{ "x": "0.3*hs", "y": "mCy + 0.15*hs", "rx": "0.22*hs", "ry": "0.22*hs", "mirror": true }] },
+  "zoneLabels": { "wool": "Wolle", "nose": "Nase" },
+  "coats": {
+    "white": { "name": "Weiß", "fur": "light_gray", "nose": "gray", "earInner": "pink", "map": { "wool": "white", "hoof": "gray", "body": "white" } },
+    "blackface": { "name": "Schwarzkopf", "fur": "black", "nose": "gray", "map": { "wool": "white", "hoof": "gray", "body": "white" } },
+    "black": { "name": "Schwarz", "fur": "black", "nose": "gray", "map": { "wool": "black", "hoof": "gray", "body": "black" } },
+    "brown": { "name": "Braun", "fur": "brown", "nose": "black", "map": { "wool": "brown", "hoof": "black", "body": "brown" } },
+    "pink": { "name": "Rosa", "fur": "light_gray", "nose": "gray", "map": { "wool": "pink", "hoof": "gray", "body": "pink" } }
+  }
+}

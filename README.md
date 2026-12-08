@@ -1,6 +1,7 @@
 # Würfelwerk – Bauvorlagen für Minecraft
 
-Browser-Tool, das Tierstatuen (Katze, Kuh), eigene Figuren und Bauwerke aus dem Editor und Figuren aus 3D-Modellen (`.stl`, `.obj`, `.3mf`, ZIP) als Minecraft-Bauplan erzeugt: 3D-Vorschau auf Flachland, Ebenenplan,
+Browser-Tool, das Statuen aus zehn mitgelieferten Figuren (Katze, Hund, Fuchs, Hase, Kuh, Schwein, Schaf, Huhn, Pinguin,
+Schneemann), eigene Figuren und Bauwerke aus dem Editor und Figuren aus 3D-Modellen (`.stl`, `.obj`, `.3mf`, ZIP) als Minecraft-Bauplan erzeugt: 3D-Vorschau auf Flachland, Ebenenplan,
 Materialliste und `fill`/`setblock`-Befehle. Gebaut mit Vite, Svelte 5 und TypeScript.
 
 Die Berechnung läuft in einem Web Worker, die Seite bleibt also auch bei großen Statuen bedienbar. Die 3D-Vorschau
@@ -23,8 +24,8 @@ npm run build      # fertige Seite nach dist/
 
 ### Automatisch über GitHub und Plesk (empfohlen)
 
-Das Projekt liegt im privaten GitHub-Repo `1J3R0M3/tierstatue` (der alte Arbeitsname; das Vorlagenformat heißt aus
-Gründen der Verträglichkeit weiter `tierstatue-vorlage`). Bei jedem Push auf `main` prüft und baut GitHub die
+Das Projekt liegt im privaten GitHub-Repo `1J3R0M3/tierstatue` (der alte Arbeitsname). Das Vorlagenformat heißt
+`wuerfelwerk-vorlage`; Dateien mit dem alten Namen `tierstatue-vorlage` laden weiter. Bei jedem Push auf `main` prüft und baut GitHub die
 Seite (`.github/workflows/webspace.yml`) und legt das fertige `dist/` in den Zweig **`webspace`**. Der Zweig
 enthält nur, was auf den Webspace gehört. Plesk holt ihn von dort, npm auf dem Server ist nicht nötig.
 
@@ -72,7 +73,7 @@ Die Seite lädt nichts von fremden Servern. Die Schriften liegen in `assets/` (F
 
 ```
 src/
-  templates/     mitgelieferte Tiere als JSON-Vorlagen (Katze, Kuh)
+  templates/     mitgelieferte Figuren als JSON-Vorlagen (Katze, Hund, Fuchs, Hase, Kuh, Schwein, Schaf, Huhn, Pinguin, Schneemann)
   core/          reine Logik ohne Oberfläche, gut testbar
     template/      Vorlagenformat, Formel-Parser, Prüfung, Übersetzung
     editor/        Editor: Vorlage bearbeiten, Anfasser, Rückgängig
@@ -111,6 +112,14 @@ ZIP-Archive wie die Downloads von MakerWorld) werden in einer wählbaren Höhe i
 Modell öffnet sich danach gleich im Editor. Alle anderen Dateien lädt man im Reiter „Dateien“ oder zieht sie auf die
 Seite. Während des Ladens zeigt eine Anzeige, was gerade passiert. Geladene Dateien bleiben im Browser gespeichert
 (IndexedDB, bis 500 MB je Modell). Details: [docs/IMPORT.md](docs/IMPORT.md).
+
+## Unterseiten
+
+Die Seite hat zwei Unterseiten, oben rechts umschaltbar: **Bauplan** (`#/`, die Standardansicht mit Vorschau,
+Ebenenplan, Materialliste und Befehlen) und **Editor** (`#/editor` für die eigene Figur im Entwurf,
+`#/editor/<id>` für die Blöcke einer Figur, eines Bauwerks oder 3D-Modells). Die Unterseiten hängen nur an der
+Adresse hinter `#`: „Zurück“ im Browser schließt den Editor, Neuladen bleibt auf der Unterseite, und auf dem Webspace
+ist keine Server-Einstellung nötig. Der Editor wird erst beim ersten Öffnen nachgeladen.
 
 ## Editor
 

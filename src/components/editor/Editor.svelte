@@ -85,8 +85,10 @@
 
   <header class="ed-top float">
     <div class="ed-brand">
-      <PixelIcon name="bricks" size={22} />
-      <b>Würfelwerk</b>
+      <a class="ed-home" href="#/" title="Zurück zum Bauplan">
+        <PixelIcon name="bricks" size={22} />
+        <b>Würfelwerk</b>
+      </a>
       <span class="ed-name" title={name}>{name}</span>
       <span class="ed-kind">{kind}</span>
     </div>
@@ -149,3 +151,9 @@
     </aside>
   {/if}
 </div>
+
+<style>
+  .ed-home { display: inline-flex; align-items: center; gap: inherit; color: inherit; text-decoration: none; }
+  .ed-home:hover b { color: var(--accent); }
+  .ed-home:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+</style>

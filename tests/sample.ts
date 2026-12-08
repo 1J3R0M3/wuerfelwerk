@@ -10,10 +10,11 @@ function rng(seed: number) {
 }
 const pick = <T>(r: () => number, a: readonly T[]) => a[Math.floor(r() * a.length)];
 
-export function sample(n: number, seed = 42): BuildSettings[] {
-  const r = rng(seed), out: BuildSettings[] = [];
+/** ids: nur diese mitgelieferten Figuren (z. B. für den Vergleich mit der alten Einzeldatei, die nur Katze und Kuh kennt) */
+export function sample(n: number, seed = 42, ids: string[] = Object.keys(BUILTIN)): BuildSettings[] {
+  const r = rng(seed), out: BuildSettings[] = [], defs = ids.map(id => BUILTIN[id]);
   for (let c = 0; c < n; c++) {
-    const def = pick(r, Object.values(BUILTIN));
+    const def = pick(r, defs);
     const s = buildInput(defaultSettings(def));
     s.opts = Object.fromEntries(def.options.map(o => [o.key, pick(r, o.choices)[0]]));
     Object.assign(s, {

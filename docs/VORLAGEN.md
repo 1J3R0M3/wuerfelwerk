@@ -1,6 +1,6 @@
 # Vorlagen für eigene Tiere
 
-Jedes Tier im Tool ist eine JSON-Datei. Katze und Kuh liegen in `src/templates/`,
+Jede Figur im Tool ist eine JSON-Datei. Die mitgelieferten liegen in `src/templates/`,
 ein vollständiges Beispiel zum Ausprobieren in `beispiele/schwein.wuerfelwerk.json`.
 
 Eine Vorlage lädst du im Tool im Reiter **Dateien → Datei laden …** oder ziehst die Datei einfach auf die Seite.
@@ -92,7 +92,7 @@ Erlaubt sind `|x| ≤ 16`, `y ≤ 32` und `|z| ≤ 24`.
 
 | Feld | Bedeutung |
 | --- | --- |
-| `id` | eindeutiger Name, Kleinbuchstaben, Ziffern, `_` und `-`. `cat` und `cow` sind vergeben. |
+| `id` | eindeutiger Name, Kleinbuchstaben, Ziffern, `_` und `-`. Die ids der mitgelieferten Figuren sind vergeben: `cat`, `dog`, `fox`, `rabbit`, `cow`, `pig`, `sheep`, `chicken`, `penguin`, `snowman`. |
 | `name` | Name des Tiers, z. B. in „Schwein schaut nach Norden“ |
 | `title` | Wortanfang der Überschrift: „Schweine“ + „statue“. Standard: `name` |
 | `maxScale` | optional: größter Wert des Reglers „Größe“, 1 bis 4 (Standard 2,8). Kleine Tiere dürfen so genauso hoch werden wie große, die Kuh hat z. B. 4. |

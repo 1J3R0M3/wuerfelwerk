@@ -1,0 +1,65 @@
+{
+  "format": "wuerfelwerk-vorlage",
+  "version": 1,
+  "id": "fox",
+  "name": "Fuchs",
+  "title": "Fuchs",
+  "author": "Würfelwerk",
+  "description": "Sitzender oder schlafender Fuchs mit buschigem Schwanz, als Rot-, Polar- oder Silberfuchs.",
+  "options": [
+    { "key": "pose", "label": "Haltung", "choices": [["sit", "Sitzend"], ["sleep", "Eingerollt"]], "default": "sit" },
+    { "key": "tail", "label": "Schwanz", "choices": [["wrap", "Um die Pfoten"], ["back", "Nach hinten"]], "default": "wrap",
+      "hint": "Eingerollt liegt der Schwanz immer um den Körper." }
+  ],
+  "defaults": { "coat": "red", "eyes": "orange" },
+  "vars": [
+    { "when": { "pose": "sit" }, "set": { "neckY": 8.2, "headZ": -1.6, "mDy": 0.75, "earY": 1.45 } },
+    { "when": { "pose": "sleep" }, "set": { "neckY": 2.5, "headZ": -3.7, "mDy": 0.6, "earY": 1.3 } },
+    { "set": {
+      "thin": "step*0.55",
+      "headCy": "neckY + 1.9*hs",
+      "mCy": "headCy - mDy*hs",
+      "mZ": "headZ - 2.0*hs",
+      "tr": "max(1.25, step*0.7)"
+    } }
+  ],
+  "parts": [
+    { "zone": "muzzle", "shape": "ellipsoid", "center": [0, "mCy", "mZ"], "radius": ["0.85*hs", "0.7*hs", "1.35*hs"] },
+    { "zone": "ear", "shape": "pyramid", "mirror": true,
+      "base": ["1.3*hs", "headCy + earY*hs", "headZ + 0.2*hs"], "height": "2.4*hs",
+      "halfWidth": "0.95*hs", "halfDepth": "max(0.45*hs, thin)", "tilt": "0.3*hs", "pad": "step*0.22" },
+    { "zone": "head", "shape": "ellipsoid", "center": [0, "headCy", "headZ"], "radius": ["2.1*hs", "1.8*hs", "1.9*hs"],
+      "subzones": [{ "zone": "face", "where": { "yMax": "headCy - 0.35*hs", "zMax": "headZ - 0.6*hs" } }] },
+
+    { "zone": "paw", "when": { "pose": "sit" }, "shape": "ellipsoid", "mirror": true, "center": [1.1, 0.5, -2.9], "radius": [0.8, 0.5, 1.1] },
+    { "zone": "leg", "when": { "pose": "sit" }, "shape": "tube", "mirror": true, "points": [[1.1, 5.6, -1.5], [1.1, 0.8, -2.5]], "radius": 0.8,
+      "subzones": [{ "zone": "paw", "where": { "yMax": 2.2 } }] },
+
+    { "zone": "tail", "unless": ["body"], "when": { "pose": "sit", "tail": "wrap" }, "shape": "tube", "radius": "tr",
+      "points": [[0, 1.4, 3.2], [2.6, 1.1, 3.8], [4.3, 1.1, 1.6], [4.2, 1.1, -1.4], [3.0, 1.0, -3.4]],
+      "subzones": [{ "zone": "tailTip", "where": { "zMax": -2.2 } }] },
+    { "zone": "tail", "unless": ["body"], "when": { "pose": "sit", "tail": "back" }, "shape": "tube", "radius": "tr",
+      "points": [[0, 1.5, 3.2], [0, 1.1, 5.6], [0.4, 1.1, 8.0], [1.2, 1.1, 9.8]],
+      "subzones": [{ "zone": "tailTip", "where": { "zMin": 8.6 } }] },
+    { "zone": "tail", "unless": ["body"], "when": { "pose": "sleep" }, "shape": "tube", "radius": "tr",
+      "points": [[0, 1.6, 4.4], [3.0, 1.2, 4.0], [4.2, 1.2, 1.0], [3.8, 1.2, -2.6], [1.8, 1.2, -5.2], [-0.6, 1.2, -5.6]],
+      "subzones": [{ "zone": "tailTip", "where": { "xMax": 0.6, "zMax": -4.6 } }] },
+
+    { "zone": "body", "when": { "pose": "sit" }, "shape": "ellipsoid", "center": [0, 6.0, -0.4], "radius": [2.1, 3.0, 2.0],
+      "subzones": [{ "zone": "chest", "where": { "zMax": -1.2, "absXMax": 1.4 } }] },
+    { "zone": "haunch", "when": { "pose": "sit" }, "shape": "ellipsoid", "mirror": true, "center": [2.0, 2.1, 1.4], "radius": [1.3, 2.1, 2.4], "flatBottom": 0.55 },
+    { "id": "body", "zone": "body", "when": { "pose": "sit" }, "shape": "ellipsoid", "center": [0, 2.8, 0.9], "radius": [2.7, 2.8, 3.0], "flatBottom": 0.55 },
+    { "id": "body", "zone": "body", "when": { "pose": "sleep" }, "shape": "ellipsoid", "center": [0, 2.3, 1.2], "radius": [3.2, 2.3, 4.2], "flatBottom": 0.45 }
+  ],
+  "eyes": { "on": ["head"], "spots": [{ "x": "0.85*hs", "y": "headCy + 0.3*hs", "rx": "0.36*hs", "ry": "0.3*hs", "mirror": true }] },
+  "nose": { "on": ["muzzle", "face"], "spots": [{ "x": 0, "y": "mCy + 0.45*hs", "rx": "0.38*hs", "ry": "0.3*hs" }] },
+  "coats": {
+    "red": { "name": "Rotfuchs", "fur": "orange", "nose": "black", "earInner": "black",
+      "map": { "chest": "white", "muzzle": "white", "face": "white", "tailTip": "white", "paw": "black" } },
+    "arctic": { "name": "Polarfuchs", "fur": "white", "nose": "black", "earInner": "light_gray", "map": { "paw": "light_gray" } },
+    "silver": { "name": "Silberfuchs", "fur": "gray", "nose": "black", "earInner": "black",
+      "map": { "chest": "light_gray", "muzzle": "light_gray", "tailTip": "white", "paw": "black" } },
+    "desert": { "name": "Wüstenfuchs", "fur": "yellow", "nose": "black", "earInner": "pink",
+      "map": { "chest": "white", "muzzle": "white", "face": "white", "tailTip": "brown" } }
+  }
+}

@@ -1,11 +1,12 @@
 <script lang="ts">
   /* Bereich „Figur“: was gebaut wird, Haltung, Größe, Ausrichtung */
   import { RANGES, scaleRange, subjectOptions } from '../../core/settings';
-  import type { BuildResult, Option, Subject } from '../../core/types';
+  import type { AnimalDef, BuildResult, Subject } from '../../core/types';
   import { chooseAnimal, fileStatus, settings } from '../../lib/state.svelte';
   import { library } from '../../lib/templates.svelte';
   import { editor, loadFile, newBuild, openFrom, openSubject, resume } from '../../lib/editor.svelte';
   import PixelIcon from '../PixelIcon.svelte';
+  import FigureGallery from '../FigureGallery.svelte';
   import { FACING_OPTIONS, TURN_OPTIONS, headText } from '../../lib/summary';
   import Segmented from '../Segmented.svelte';
   import RangeField from '../RangeField.svelte';
@@ -15,7 +16,7 @@
   /** 0.85 → „85 %“ */
   const pct = (f: number) => `${Math.round(f * 100)} %`;
 
-  const animals = $derived(Object.values(library.all).filter(d => d.kind === 'animal').map(d => [d.id, d.name] as Option));
+  const animals = $derived(Object.values(library.all).filter((d): d is AnimalDef => d.kind === 'animal'));
 
   // 3D-Modell laden: eigener, gut sichtbarer Weg. Die Ladeanzeige liegt über der Seite, danach öffnet der Editor.
   let meshInput: HTMLInputElement;
@@ -48,8 +49,8 @@
 {/if}
 
 <div class="grp">
-  <div class="lbl">Tier</div>
-  <Segmented name="animal" label="Tier" options={animals} value={settings.animal} onchange={chooseAnimal} />
+  <div class="lbl">Figur <output>{animals.length} zur Auswahl</output></div>
+  <FigureGallery figures={animals} value={settings.animal} onchange={chooseAnimal} />
   <div class="tpl-actions">
     {#if def.kind !== 'animal' || def.builtin}
       <button type="button" class="btn small" onclick={() => openSubject(def.id)} title="Einzelne Blöcke im Editor setzen, übermalen oder entfernen">Im Editor nachbessern</button>

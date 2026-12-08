@@ -1,0 +1,64 @@
+{
+  "format": "wuerfelwerk-vorlage",
+  "version": 1,
+  "id": "snowman",
+  "name": "Schneemann",
+  "title": "Schneemann",
+  "author": "Würfelwerk",
+  "description": "Schneemann aus drei Kugeln mit Karottennase, Kohleknöpfen, Ästen als Armen, Hut oder Mütze und Schal.",
+  "maxScale": 3.4,
+  "options": [
+    { "key": "hat", "label": "Kopfbedeckung", "choices": [["top", "Zylinder"], ["beanie", "Mütze"], ["none", "Ohne"]], "default": "top" },
+    { "key": "scarf", "label": "Schal", "choices": [["yes", "Mit Schal"], ["no", "Ohne Schal"]], "default": "yes" },
+    { "key": "arms", "label": "Arme", "choices": [["up", "Gehoben"], ["down", "Gesenkt"]], "default": "up" }
+  ],
+  "defaults": { "coat": "classic", "eyes": "black" },
+  "vars": [
+    { "when": { "arms": "up" }, "set": { "armY": 9.6 } },
+    { "when": { "arms": "down" }, "set": { "armY": 5.0 } },
+    { "set": {
+      "thin": "step*0.55",
+      "headCy": "10.2 + 0.6*hs",
+      "hatY": "headCy + 1.2*hs",
+      "stick": "max(0.3, thin)",
+      "ring": "max(0.45, thin)"
+    } }
+  ],
+  "parts": [
+    { "zone": "carrot", "shape": "tube", "points": [[0, "headCy - 0.05*hs", "-1.2*hs"], [0, "headCy - 0.2*hs", "-3.0*hs"]], "radius": "max(0.38*hs, thin)" },
+    { "zone": "hat", "when": { "hat": "top" }, "shape": "superellipsoid", "center": [0, "hatY + 1.3*hs", 0], "radius": ["1.2*hs", "1.2*hs", "1.2*hs"], "power": 6,
+      "subzones": [{ "zone": "band", "where": { "yMax": "hatY + 0.65*hs" } }] },
+    { "zone": "hat", "when": { "hat": "top" }, "shape": "superellipsoid", "center": [0, "hatY", 0], "radius": ["2.0*hs", "max(0.3*hs, thin)", "2.0*hs"], "power": 6 },
+    { "zone": "hat", "when": { "hat": "beanie" }, "shape": "ellipsoid", "center": [0, "hatY + 0.1*hs", 0.1], "radius": ["1.75*hs", "1.2*hs", "1.75*hs"],
+      "subzones": [{ "zone": "band", "where": { "yMax": "hatY - 0.25*hs" } }] },
+    { "zone": "pompom", "when": { "hat": "beanie" }, "shape": "ellipsoid", "center": [0, "hatY + 1.45*hs", 0.1], "radius": ["0.6*hs", "0.6*hs", "0.6*hs"] },
+    { "zone": "head", "shape": "ellipsoid", "center": [0, "headCy", 0], "radius": ["1.7*hs", "1.6*hs", "1.7*hs"] },
+
+    { "zone": "scarf", "when": { "scarf": "yes" }, "shape": "tube", "radius": "ring",
+      "points": [[1.75, 8.85, 0], [1.24, 8.85, -1.24], [0, 8.85, -1.75], [-1.24, 8.85, -1.24], [-1.75, 8.85, 0], [-1.24, 8.85, 1.24], [0, 8.85, 1.75], [1.24, 8.85, 1.24], [1.75, 8.85, 0]] },
+    { "zone": "scarf", "when": { "scarf": "yes" }, "shape": "tube", "radius": "ring", "points": [[1.0, 8.6, -1.6], [1.4, 7.6, -2.3], [1.5, 6.4, -2.5]] },
+    { "zone": "arm", "shape": "tube", "mirror": true, "radius": "stick", "points": [[2.0, 7.2, 0], [3.4, 7.6, 0], [4.6, "armY", 0.2]] },
+    { "zone": "arm", "shape": "tube", "mirror": true, "radius": "stick", "points": [[3.8, "7.6 + 0.4*(armY - 7.6)", 0.1], [4.6, "7.6 + 0.2*(armY - 7.6)", -0.6]] },
+
+    { "id": "body", "zone": "body", "shape": "ellipsoid", "center": [0, 6.9, 0], "radius": [2.3, 2.1, 2.3] },
+    { "zone": "body", "shape": "ellipsoid", "center": [0, 2.8, 0], "radius": [3.1, 2.9, 3.1], "flatBottom": 0.6 }
+  ],
+  "eyes": { "on": ["head"], "spots": [{ "x": "0.65*hs", "y": "headCy + 0.5*hs", "rx": "0.28*hs", "ry": "0.28*hs", "mirror": true }] },
+  "nose": { "on": ["body"], "spots": [
+    { "x": 0, "y": 7.9, "rx": 0.4, "ry": 0.4 },
+    { "x": 0, "y": 6.6, "rx": 0.4, "ry": 0.4 },
+    { "x": 0, "y": 4.4, "rx": 0.45, "ry": 0.45 },
+    { "x": 0, "y": 2.8, "rx": 0.45, "ry": 0.45 }
+  ] },
+  "zoneLabels": { "body": "Schnee", "head": "Kopf", "carrot": "Karotte", "hat": "Hut", "band": "Hutband", "pompom": "Bommel", "scarf": "Schal", "arm": "Äste", "nose": "Knöpfe" },
+  "coats": {
+    "classic": { "name": "Klassisch", "fur": "white", "nose": "black",
+      "map": { "carrot": "orange", "hat": "black", "band": "red", "pompom": "white", "scarf": "red", "arm": "brown" } },
+    "winter": { "name": "Weihnachtlich", "fur": "white", "nose": "black",
+      "map": { "carrot": "orange", "hat": "red", "band": "white", "pompom": "white", "scarf": "green", "arm": "brown" } },
+    "frost": { "name": "Eisblau", "fur": "white", "nose": "blue",
+      "map": { "carrot": "orange", "hat": "blue", "band": "light_blue", "pompom": "white", "scarf": "light_blue", "arm": "gray" } },
+    "night": { "name": "Abendschnee", "fur": "light_gray", "nose": "black",
+      "map": { "carrot": "orange", "hat": "purple", "band": "yellow", "pompom": "yellow", "scarf": "yellow", "arm": "brown" } }
+  }
+}
