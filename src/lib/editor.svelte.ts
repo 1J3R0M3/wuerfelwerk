@@ -13,7 +13,7 @@ import {
 } from '../core/editor/doc';
 import { History } from '../core/editor/history';
 import { compileTemplate } from '../core/template/compile';
-import type { TemplateJSON } from '../core/template/format';
+import { FORMAT, type TemplateJSON } from '../core/template/format';
 import { validateTemplate } from '../core/template/validate';
 import type { AnimalDef } from '../core/types';
 import { download } from './download';
@@ -373,14 +373,15 @@ export function save(): boolean {
 
 export function downloadDraft() {
   const t = editor.doc;
-  if (t) download(pretty(tidy(clone(t))) + '\n', `${t.id}.tierstatue.json`, 'application/json');
+  if (t) download(pretty(tidy(clone(t))) + '\n', `${t.id}.wuerfelwerk.json`, 'application/json');
 }
 
 /* Beim Start: Entwurf von früher laden */
 try {
   const raw = JSON.parse(localStorage.getItem(STORE) || 'null') as (Draft & { open?: boolean }) | null;
   if (raw && raw.doc && typeof raw.doc === 'object' && Array.isArray(raw.doc.parts)) {
-    editor.doc = raw.doc;
+    // Entwürfe aus der Zeit vor Würfelwerk tragen noch den alten Formatnamen
+    editor.doc = { ...raw.doc, format: FORMAT };
     editor.editing = typeof raw.editing === 'string' ? raw.editing : null;
     editor.open = !!raw.open;
     editor.dirty = (raw as { dirty?: unknown }).dirty === true;

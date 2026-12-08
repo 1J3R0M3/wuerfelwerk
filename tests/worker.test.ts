@@ -28,7 +28,7 @@ const ok = (r: BuildReply) => {
   return r;
 };
 
-const pig = JSON.parse(readFileSync(new URL('../beispiele/schwein.tierstatue.json', import.meta.url), 'utf8'));
+const pig = JSON.parse(readFileSync(new URL('../beispiele/schwein.wuerfelwerk.json', import.meta.url), 'utf8'));
 
 function smallStructure(): StructureDef {
   const W = 3, H = 2, D = 2, data = new Uint16Array(W * H * D);

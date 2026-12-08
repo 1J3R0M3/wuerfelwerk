@@ -5,7 +5,7 @@
 
 import { COLORS } from '../blocks';
 import { compileExpr, ExprError } from './expr';
-import { FORMAT, FORMAT_VERSION, type TemplateJSON, type WhereKey } from './format';
+import { FORMAT, FORMAT_VERSION, LEGACY_FORMATS, type TemplateJSON, type WhereKey } from './format';
 
 export type ValidateResult = { ok: true; template: TemplateJSON } | { ok: false; errors: string[] };
 
@@ -61,7 +61,7 @@ export function validateTemplate(raw: unknown, eyeColors: readonly string[]): Va
   };
 
   if (!isObj(raw)) return { ok: false, errors: ['Die Datei enthält kein JSON-Objekt'] };
-  if (raw.format !== FORMAT) return { ok: false, errors: [`Das ist keine Würfelwerk-Vorlage ("format" muss "${FORMAT}" sein)`] };
+  if (raw.format !== FORMAT && !(LEGACY_FORMATS as readonly unknown[]).includes(raw.format)) return { ok: false, errors: [`Das ist keine Würfelwerk-Vorlage ("format" muss "${FORMAT}" sein)`] };
   if (raw.version !== FORMAT_VERSION) return { ok: false, errors: [`Vorlagenversion ${String(raw.version)} wird nicht unterstützt (erwartet: ${FORMAT_VERSION})`] };
 
   if (typeof raw.id !== 'string' || !TEMPLATE_ID.test(raw.id)) err('id', 'Kleinbuchstaben, Ziffern, _ und -, 2 bis 40 Zeichen, beginnend mit einem Buchstaben');
@@ -224,5 +224,5 @@ export function validateTemplate(raw: unknown, eyeColors: readonly string[]): Va
     else for (const [z, l] of Object.entries(raw.zoneLabels)) { ident(z, `zoneLabels.${z}`, 'Zone'); str(l, `zoneLabels.${z}`, 40); }
   }
 
-  return errors.length ? { ok: false, errors } : { ok: true, template: raw as unknown as TemplateJSON };
+  return errors.length ? { ok: false, errors } : { ok: true, template: { ...raw, format: FORMAT } as unknown as TemplateJSON };
 }

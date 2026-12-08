@@ -275,5 +275,5 @@ export async function readFile(file: File, progress: Progress = () => {}): Promi
 
 /** Vorlage als Datei herunterladen, z. B. als Ausgangspunkt für ein eigenes Tier */
 export function downloadTemplate(def: AnimalDef) {
-  download(JSON.stringify(def.source, null, 2) + '\n', `${def.id}.tierstatue.json`, 'application/json');
+  download(JSON.stringify(def.source, null, 2) + '\n', `${def.id}.wuerfelwerk.json`, 'application/json');
 }

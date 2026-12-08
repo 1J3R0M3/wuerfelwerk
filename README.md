@@ -163,5 +163,5 @@ Wie das geht, steht in [docs/VORLAGEN.md](docs/VORLAGEN.md#editor).
 
 Jedes Tier ist eine JSON-Vorlage. Im Tool lädt man sie im Reiter „Dateien“ oder zieht die Datei auf die Seite.
 Das Format ist in [docs/VORLAGEN.md](docs/VORLAGEN.md) beschrieben, ein Beispiel liegt in
-[beispiele/schwein.tierstatue.json](beispiele/schwein.tierstatue.json).
+[beispiele/schwein.wuerfelwerk.json](beispiele/schwein.wuerfelwerk.json).
 Ein Tier fest mitliefern: JSON nach `src/templates/` legen und in `src/core/animals.ts` eintragen.

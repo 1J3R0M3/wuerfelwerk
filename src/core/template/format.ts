@@ -6,7 +6,9 @@
 
 import type { ColorName } from '../blocks';
 
-export const FORMAT = 'tierstatue-vorlage';
+export const FORMAT = 'wuerfelwerk-vorlage';
+/** Alter Name aus der Zeit als „Tierstatue“: solche Dateien laden weiter und bekommen beim Laden den neuen Namen */
+export const LEGACY_FORMATS = ['tierstatue-vorlage'] as const;
 export const FORMAT_VERSION = 1;
 
 /** Zahl oder Formel wie "1.75*hs" */
