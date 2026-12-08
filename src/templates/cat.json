@@ -4,7 +4,7 @@
   "id": "cat",
   "name": "Katze",
   "title": "Katzen",
-  "author": "Tierstatue",
+  "author": "Würfelwerk",
   "description": "Sitzende oder liegende Katze mit sieben Fellvarianten.",
   "options": [
     { "key": "pose", "label": "Haltung", "choices": [["sit", "Sitzend"], ["lie", "Liegend"]], "default": "sit" },

@@ -1,6 +1,6 @@
-# Tierstatue – Bauvorlagen für Minecraft
+# Würfelwerk – Bauvorlagen für Minecraft
 
-Browser-Tool, das Tierstatuen (Katze, Kuh) und Figuren aus 3D-Modellen (`.stl`, `.obj`) als Minecraft-Bauplan erzeugt: 3D-Vorschau auf Flachland, Ebenenplan,
+Browser-Tool, das Tierstatuen (Katze, Kuh), eigene Figuren aus der Werkstatt und Figuren aus 3D-Modellen (`.stl`, `.obj`) als Minecraft-Bauplan erzeugt: 3D-Vorschau auf Flachland, Ebenenplan,
 Materialliste und `fill`/`setblock`-Befehle. Gebaut mit Vite, Svelte 5 und TypeScript.
 
 Die Berechnung läuft in einem Web Worker, die Seite bleibt also auch bei großen Statuen bedienbar. Die 3D-Vorschau
@@ -21,7 +21,8 @@ npm run build      # fertige Seite nach dist/
 
 ### Automatisch über GitHub und Plesk (empfohlen)
 
-Das Projekt liegt im privaten GitHub-Repo `1J3R0M3/tierstatue`. Bei jedem Push auf `main` prüft und baut GitHub die
+Das Projekt liegt im privaten GitHub-Repo `1J3R0M3/tierstatue` (der alte Arbeitsname; das Vorlagenformat heißt aus
+Gründen der Verträglichkeit weiter `tierstatue-vorlage`). Bei jedem Push auf `main` prüft und baut GitHub die
 Seite (`.github/workflows/webspace.yml`) und legt das fertige `dist/` in den Zweig **`webspace`**. Der Zweig
 enthält nur, was auf den Webspace gehört. Plesk holt ihn von dort, npm auf dem Server ist nicht nötig.
 

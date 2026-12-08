@@ -61,7 +61,7 @@ export function validateTemplate(raw: unknown, eyeColors: readonly string[]): Va
   };
 
   if (!isObj(raw)) return { ok: false, errors: ['Die Datei enthält kein JSON-Objekt'] };
-  if (raw.format !== FORMAT) return { ok: false, errors: [`Das ist keine Tierstatue-Vorlage ("format" muss "${FORMAT}" sein)`] };
+  if (raw.format !== FORMAT) return { ok: false, errors: [`Das ist keine Würfelwerk-Vorlage ("format" muss "${FORMAT}" sein)`] };
   if (raw.version !== FORMAT_VERSION) return { ok: false, errors: [`Vorlagenversion ${String(raw.version)} wird nicht unterstützt (erwartet: ${FORMAT_VERSION})`] };
 
   if (typeof raw.id !== 'string' || !TEMPLATE_ID.test(raw.id)) err('id', 'Kleinbuchstaben, Ziffern, _ und -, 2 bis 40 Zeichen, beginnend mit einem Buchstaben');

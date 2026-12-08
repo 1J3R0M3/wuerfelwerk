@@ -50,7 +50,7 @@ describe('Vorlagen prüfen', () => {
   it('fremdes JSON', () => {
     const r = loadTemplate({ hallo: 1 });
     expect(r.ok).toBe(false);
-    if (!r.ok) expect(r.errors[0]).toMatch(/keine Tierstatue-Vorlage/);
+    if (!r.ok) expect(r.errors[0]).toMatch(/keine Würfelwerk-Vorlage/);
   });
   it('Fehler mit Stelle in der Datei', () => {
     const t = clone();

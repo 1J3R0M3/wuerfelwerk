@@ -1,8 +1,8 @@
 {
-  "name": "tierstatue",
+  "name": "wuerfelwerk",
   "private": true,
   "version": "0.2.0",
-  "description": "Bauvorlagen für Tierstatuen in Minecraft: 3D-Vorschau, Ebenenplan, Materialliste und Befehle",
+  "description": "Würfelwerk: Bauvorlagen für Statuen und Figuren in Minecraft: 3D-Vorschau, Ebenenplan, Materialliste und Befehle",
   "type": "module",
   "scripts": {
     "dev": "vite",

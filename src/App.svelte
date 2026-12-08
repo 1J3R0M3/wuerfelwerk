@@ -82,7 +82,7 @@
       {:else}
         <h1>{def.name} <span>Bauplan</span></h1>
       {/if}
-      <p>Bauvorlage für Minecraft, Ebene für Ebene von unten nach oben.</p>
+      <p><b class="maker">Würfelwerk</b> · Bauvorlage für Minecraft, Ebene für Ebene von unten nach oben.</p>
     </div>
     <Stats {R} />
   </header>

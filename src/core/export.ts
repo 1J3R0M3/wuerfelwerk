@@ -52,7 +52,7 @@ export function schemNBT(R: BuildResult, meta: ExportMeta): Uint8Array {
     Width: tag.short(W), Height: tag.short(H), Length: tag.short(D),
     Offset: tag.intArray([0, 0, 0]),
     Metadata: tag.compound({
-      Name: tag.string(meta.name), Author: tag.string(meta.author ?? 'Tierstatue'), Date: tag.long(BigInt(Date.now())),
+      Name: tag.string(meta.name), Author: tag.string(meta.author ?? 'Würfelwerk'), Date: tag.long(BigInt(Date.now())),
       WEOffsetX: tag.int(1), WEOffsetY: tag.int(0), WEOffsetZ: tag.int(1),
     }),
     PaletteMax: tag.int(pal.length),
@@ -79,7 +79,7 @@ export function litematicNBT(R: BuildResult, meta: ExportMeta): Uint8Array {
     Version: tag.int(6),
     MinecraftDataVersion: tag.int(meta.dataVersion ?? DEFAULT_DATA_VERSION),
     Metadata: tag.compound({
-      Name: tag.string(meta.name), Author: tag.string(meta.author ?? 'Tierstatue'), Description: tag.string('Erstellt mit Tierstatue'),
+      Name: tag.string(meta.name), Author: tag.string(meta.author ?? 'Würfelwerk'), Description: tag.string('Erstellt mit Würfelwerk'),
       RegionCount: tag.int(1), TotalBlocks: tag.int(total), TotalVolume: tag.int(W * H * D),
       EnclosingSize: vec(W, H, D), TimeCreated: tag.long(now), TimeModified: tag.long(now),
     }),
