@@ -16,8 +16,8 @@ export interface IsoOptions {
   cutLayer: number | null;
 }
 
+/** Blick von Nordosten: eine nach Norden schauende Figur zeigt ihr Gesicht */
 export const DEFAULT_VIEW: View = { yaw: -0.62, pitch: 0.5, zoom: 1 };
-export const FACING_YAW = { N: 0, E: -Math.PI / 2, S: Math.PI, W: Math.PI / 2 } as const;
 export const clampPitch = (p: number) => Math.max(0.12, Math.min(1.3, p));
 
 type Pt = [number, number];
