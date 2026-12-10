@@ -151,9 +151,40 @@ export const ICONS = {
       'dddddddddddd',
     ],
   },
+  /** Favicon: Würfel in den Orangetönen der Seite, eigene Zeichnung (keine Spieltextur) */
+  cube: {
+    palette: {
+      o: '#2B1306', T: '#F7B27A', h: '#FCD6B4', e: '#F39558', L: '#DB6A2B', l: '#C25A20', R: '#9C3F13', r: '#843410',
+    },
+    rows: [
+      '......oooo......',
+      '....ooThTToo....',
+      '..ooTTThTTTToo..',
+      'ooTTTTTTTTThTToo',
+      'oLLTTTTTTTTTTRRo',
+      'oLLLLTTTTTTRRRRo',
+      'oLLlLLLTTRRRRRRo',
+      'oLLLLLLeRRRRRRRo',
+      'oLLLLLLeRRrRRRRo',
+      'oLLLLlLeRRRRRRRo',
+      'oLLLLLLeRRRRRrRo',
+      'oLlLLLLeRRRRRRRo',
+      'ooLLLLLeRRRRRRoo',
+      '..ooLLleRRrRoo..',
+      '....ooLeRRoo....',
+      '......oooo......',
+    ],
+  },
 } satisfies Record<string, PixelArt>;
 
 export type IconName = keyof typeof ICONS;
+
+/** Pixelbild als eigenständige SVG-Datei (Favicon); scharfe Kanten bei jeder Größe */
+export function pixelSvg(art: PixelArt): string {
+  const w = art.rows[0].length, h = art.rows.length;
+  const rects = pixelRuns(art).map(r => `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="1" fill="${r.fill}"/>`).join('');
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" shape-rendering="crispEdges">${rects}</svg>\n`;
+}
 
 /** Pixel zu waagerechten Streifen zusammenfassen: weniger Rechtecke, keine feinen Spalten beim Skalieren */
 export function pixelRuns(art: PixelArt): { x: number; y: number; w: number; fill: string }[] {
