@@ -16,9 +16,26 @@ export interface IsoOptions {
   cutLayer: number | null;
 }
 
+/** Blick von Nordosten: eine nach Norden schauende Figur zeigt ihr Gesicht */
 export const DEFAULT_VIEW: View = { yaw: -0.62, pitch: 0.5, zoom: 1 };
-export const FACING_YAW = { N: 0, E: -Math.PI / 2, S: Math.PI, W: Math.PI / 2 } as const;
 export const clampPitch = (p: number) => Math.max(0.12, Math.min(1.3, p));
+
+/** kleinster Bildausschnitt (Raumdiagonale in Blöcken): ein leeres oder winziges Bauwerk füllt nicht das ganze Bild */
+export const MIN_FRAME = 12;
+
+/**
+ * Wonach sich der Bildausschnitt richtet. Mit Änderungen von Hand nach dem gebauten Raster (base): so springt
+ * das Bild nicht, wenn Blöcke dazukommen. Ein eigenes Bauwerk ist ohne die Änderungen aber leer (1 × 1 × 1),
+ * dann zählt das Ergebnis R. Sonst wäre die Ansicht riesig vergrößert und Zoomen bewirkte nichts Sichtbares.
+ */
+export function viewFrame(base: BuildResult | undefined, R: BuildResult): BuildResult {
+  return base && base.total > 0 ? base : R;
+}
+
+/** Pixel je Block: das Bauwerk (W × H × D) passt mit etwas Rand ins Bild, zoom vergrößert */
+export function blockScale(w: number, h: number, W: number, H: number, D: number, zoom: number) {
+  return Math.min(w, h) * 0.47 / (0.5 * Math.max(MIN_FRAME, Math.hypot(W, H, D))) * zoom;
+}
 
 type Pt = [number, number];
 
@@ -36,7 +53,7 @@ export function drawIso(ctx: CanvasRenderingContext2D, w: number, h: number, R: 
   const maxY = cut ? o.cutLayer! : H - 1;
   const cy = Math.cos(view.yaw), sy = Math.sin(view.yaw), cp = Math.cos(view.pitch), sp = Math.sin(view.pitch);
   const mx = W / 2, my = H / 2, mz = D / 2;
-  const s = Math.min(w, h) * 0.47 / (0.5 * Math.sqrt(W * W + H * H + D * D)) * view.zoom;
+  const s = blockScale(w, h, W, H, D, view.zoom);
   const ox = w / 2, oy = h / 2 + 6;
   const P = (x: number, y: number, z: number): Pt => {
     x -= mx; y -= my; z -= mz;

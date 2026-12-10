@@ -17,6 +17,8 @@
   import { brushCtx } from './lib/brush.svelte';
   import { library } from './lib/templates.svelte';
   import { currentPage, startRouting, syncUrl } from './lib/route.svelte';
+  import { plan, rememberLayer } from './lib/plan.svelte';
+  import { startLayer } from './core/plan';
 
   const DIR = { N: 'Norden', E: 'Osten', S: 'Süden', W: 'Westen' } as const;
   const TURN = { N: 'in Originalausrichtung', E: 'um 90° nach rechts gedreht', S: 'um 180° gedreht', W: 'um 90° nach links gedreht' } as const;
@@ -37,13 +39,26 @@
   // Kopf im Titel: Katze und Kuh haben ein eigenes Bild, alles andere bekommt Steinziegel
   const head = $derived(def.id === 'cat' ? 'cat' : def.id === 'cow' ? 'cow' : 'bricks');
 
-  // Start auf der ersten Ebene der Figur, direkt über dem Sockel
-  let layer = $state(untrack(() => Math.min(R.H - 1, R.pedH)));
+  /*
+   * Ebene im Bauplan: die zuletzt angesehene dieser Figur bzw. dieses Bauwerks, sonst die erste direkt über dem Sockel.
+   * Maßgeblich ist die Figur, zu der das angezeigte Raster gehört (built.def), nicht die gerade gewählte:
+   * so passt die Ebene immer zum Raster, auch während der Worker noch rechnet.
+   */
+  const planId = $derived(built.def.id);
+  let layerOf = untrack(() => planId);
+  let layer = $state(untrack(() => startLayer(plan.layers[planId], R.H, R.pedH)));
   let resetToken = $state(0);
 
   $effect.pre(() => {
-    const H = R.H;
-    untrack(() => { if (layer > H - 1) layer = H - 1; });
+    const id = planId, H = R.H, pedH = R.pedH;
+    untrack(() => {
+      if (id !== layerOf) { layerOf = id; layer = startLayer(plan.layers[id], H, pedH); }
+      else if (layer > H - 1) layer = H - 1;
+    });
+  });
+  $effect(() => {
+    const id = planId, v = layer;
+    untrack(() => rememberLayer(id, v));
   });
 
   $effect(() => saveSettings($state.snapshot(settings)));
@@ -116,18 +131,19 @@
     <SettingsPanel {R} {def} onreset={reset} />
 
     <main>
-      <section class="views">
-        <ModelView {R} {ctx} {layer} {resetToken} busy={builder.busy} />
-        <LayerPlan {R} bind:layer animal={def.name} {compass} />
-      </section>
-
-      <!-- zwei Spalten, die sich unabhängig füllen: keine Lücke, wenn eine Karte höher ist -->
-      <section class="lower">
+      <!--
+        Zwei Spalten, die sich unabhängig füllen: links Modell, Materialliste, Export, rechts Ebenenplan und Befehle.
+        Ist der Ebenenplan höher als das Modell, rückt die Materialliste trotzdem direkt unter das Modell.
+        Schmal stehen alle Karten untereinander: Modell, Ebenenplan, Materialliste, Export, Befehle.
+      -->
+      <section class="board">
         <div class="col">
+          <ModelView {R} {ctx} {layer} {resetToken} busy={builder.busy} />
           <MaterialList {R} {title} />
           <ExportCard {R} {def} {title} />
         </div>
         <div class="col">
+          <LayerPlan {R} bind:layer animal={def.name} {compass} />
           <Commands {R} {title} />
         </div>
       </section>

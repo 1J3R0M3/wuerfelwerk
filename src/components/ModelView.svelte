@@ -3,7 +3,8 @@
   import { onDestroy, onMount, untrack } from 'svelte';
   import type { BuildResult } from '../core/types';
   import { fitCanvas, readTheme } from '../render/canvas';
-  import { DEFAULT_VIEW, FACING_YAW, clampPitch, drawIso } from '../render/iso';
+  import { DEFAULT_VIEW, clampPitch, drawIso, viewFrame } from '../render/iso';
+  import { compassMarks } from '../render/compass';
   import type { Scene3D } from '../render/scene3d';
   import { settings, subject, theme } from '../lib/state.svelte';
   import { subjectOptions } from '../core/settings';
@@ -33,27 +34,25 @@
     ready = true;
   });
   onDestroy(() => scene?.dispose());
-  const view = $state({ ...DEFAULT_VIEW, yaw: DEFAULT_VIEW.yaw + FACING_YAW[settings.facing] });
-  let lastFacing = settings.facing;
+  /*
+   * Die Kamera steht fest in der Welt: ändert man die Blickrichtung, dreht sich die Figur, nicht die Ansicht.
+   * Der Kompass zeigt, wo welche Himmelsrichtung liegt.
+   */
+  const view = $state({ ...DEFAULT_VIEW });
   let lastReset = untrack(() => resetToken);
-
-  // Blickrichtung ändern dreht die Kamera mit, damit die Figur in der Vorschau gleich bleibt
   $effect.pre(() => {
-    const f = settings.facing, token = resetToken;
+    const token = resetToken;
     untrack(() => {
-      if (token !== lastReset) {
-        lastReset = token;
-        Object.assign(view, DEFAULT_VIEW, { yaw: DEFAULT_VIEW.yaw + FACING_YAW[f] });
-      } else if (f !== lastFacing) view.yaw += FACING_YAW[f] - FACING_YAW[lastFacing];
-      lastFacing = f;
+      if (token !== lastReset) { lastReset = token; Object.assign(view, DEFAULT_VIEW); }
     });
   });
+  const marks = $derived(compassMarks(view.yaw, view.pitch));
 
   $effect(() => {
     void theme.tick;
     if (!w || !h || !canvas || !ready) return;
     const o = { view, world: settings.world, cutLayer: settings.cut ? layer : null };
-    if (scene) scene.draw(R, o, readTheme(), w, h, { frame: ctx?.base });
+    if (scene) scene.draw(R, o, readTheme(), w, h, { frame: viewFrame(ctx?.base, R) });
     else drawIso(fitCanvas(canvas, w, h), w, h, R, o, readTheme());
   });
 
@@ -122,6 +121,14 @@
     onpointerdown={down} onpointermove={move} onpointerup={endDrag} onpointercancel={endDrag} role="presentation">
     <canvas bind:this={canvas} tabindex="0" aria-label="3D-Ansicht der Statue. Ziehen oder Pfeiltasten zum Drehen." onkeydown={key}></canvas>
     {#if busy}<span class="busy" role="status">wird berechnet …</span>{/if}
+    <svg class="compass" viewBox="-30 -30 60 60" role="img"
+      aria-label="Kompass: Norden liegt {marks[0].y > 0.3 ? 'vorne' : marks[0].y < -0.3 ? 'hinten' : marks[0].x > 0 ? 'rechts' : 'links'}">
+      <ellipse cx="0" cy="0" rx="15" ry={15 * Math.max(0.6, Math.min(1, Math.sin(view.pitch)))} class="ring" />
+      <line x1="0" y1="0" x2={marks[0].x * 9} y2={marks[0].y * 9} class="needle" />
+      {#each marks as m (m.dir)}
+        <text x={m.x * 23} y={m.y * 23} class:north={m.dir === 'N'} text-anchor="middle" dominant-baseline="central">{m.label}</text>
+      {/each}
+    </svg>
   </div>
   <div class="card-f">
     <div class="checks">
@@ -135,3 +142,16 @@
       <button type="button" class="linkish" onclick={goOther}>Dorthin wechseln</button></p>
   {/if}
 </article>
+
+<style>
+  /* Kompass oben rechts in der Ansicht; Klicks gehen durch zur Ansicht */
+  .compass {
+    position: absolute; top: 8px; right: 8px; width: 64px; height: 64px; pointer-events: none;
+    background: color-mix(in srgb, var(--surface) 82%, transparent); border-radius: 50%;
+    box-shadow: inset 0 0 0 1px var(--line);
+  }
+  .ring { fill: none; stroke: var(--grid-strong); stroke-width: 1; }
+  .needle { stroke: var(--accent); stroke-width: 2.5; stroke-linecap: square; }
+  text { font-family: var(--f-display); font-size: 11px; font-weight: 700; fill: var(--muted); }
+  text.north { fill: var(--accent); font-size: 12px; }
+</style>

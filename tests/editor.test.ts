@@ -1,5 +1,6 @@
 /* Werkstatt: Werte schreiben (auch Formeln), Teile verschieben, Anfasser, Rückgängig, neue und kopierte Vorlagen */
 import { describe, expect, it } from 'vitest';
+import { viewDrag } from '../src/core/editor/mouse';
 import {
   changeShape, clone, copyTemplate, evalEnv, evalPart, flipPart, freeId, movePart, newPart, partCenter, pretty, setNum, shiftNum,
   starterTemplate, tidy, SHAPES,
@@ -175,5 +176,20 @@ describe('Vorlagen', () => {
     expect(freeId('Größe Ü!', () => false)).toBe('grosse-u');
     expect(freeId('9', () => false)).toBe('figur');
     expect(pretty({ a: [1, 2, 3], b: [['x', 'y']] })).toBe('{\n  "a": [1, 2, 3],\n  "b": [\n    ["x", "y"]\n  ]\n}');
+  });
+});
+
+describe('Maustasten der Editor-Ansicht', () => {
+  it('rechte Taste dreht immer, auch mit einem Block-Werkzeug', () => {
+    expect(viewDrag(2, false)).toBe('orbit');
+  });
+  it('mittlere Taste und Umschalt + rechts verschieben', () => {
+    expect(viewDrag(1, false)).toBe('pan');
+    expect(viewDrag(1, true)).toBe('pan');
+    expect(viewDrag(2, true)).toBe('pan');
+  });
+  it('linke Taste gehört dem Werkzeug', () => {
+    expect(viewDrag(0, false)).toBeNull();
+    expect(viewDrag(0, true)).toBeNull();
   });
 });

@@ -63,15 +63,25 @@ p{margin:0}
 /* Raster */
 .app{display:grid;grid-template-columns:minmax(260px,300px) minmax(0,1fr);gap:16px;align-items:start}
 main{display:flex;flex-direction:column;gap:16px;min-width:0}
-.views,.lower{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
-.lower{align-items:stretch}
-.lower .col{display:flex;flex-direction:column;gap:16px;min-width:0}
+/*
+ * Zwei Spalten, die sich unabhängig füllen. Früher lagen Modell und Ebenenplan in einer gemeinsamen Zeile:
+ * war der Plan höher, blieb unter dem Modell eine Lücke bis zur Materialliste.
+ */
+.board{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:stretch}
+.board>.col{display:flex;flex-direction:column;gap:16px;min-width:0}
 /* Die Befehle füllen ihre Spalte: das Textfeld wächst mit der Höhe der Nachbarspalte */
-.lower .col>.cmds{flex:1}
+.board .col>.cmds{flex:1}
 .cmds textarea{flex:1}
-/* Der Ebenenplan wird bei langen Tieren hoch: das Modell wandert beim Scrollen mit, statt eine Lücke zu lassen */
-@media (min-width:1181px){.views>.model{position:sticky;top:12px}}
-@media (max-width:1180px){.views,.lower{grid-template-columns:minmax(0,1fr)}}
+/* Schmal: eine Spalte in der Reihenfolge Modell, Ebenenplan, Materialliste, Export, Befehle */
+@media (max-width:1180px){
+  .board{display:flex;flex-direction:column}
+  .board>.col{display:contents}
+  .board>.col:first-child>:nth-child(1){order:1}
+  .board>.col:last-child>:nth-child(1){order:2}
+  .board>.col:first-child>:nth-child(2){order:3}
+  .board>.col:first-child>:nth-child(3){order:4}
+  .board>.col:last-child>:nth-child(2){order:5}
+}
 @media (max-width:880px){.app{grid-template-columns:minmax(0,1fr)}}
 
 /* Einstellungen */

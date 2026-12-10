@@ -12,7 +12,7 @@ import { PATTERN_COUNT, patternAtlas, TEX } from '../core/textures';
 import type { V3 } from '../core/brush';
 import type { BuildResult } from '../core/types';
 import { parseColor, type Theme } from './canvas';
-import type { IsoOptions } from './iso';
+import { blockScale, type IsoOptions } from './iso';
 import { groundMesh, statueMesh, WORLD_PAD, type MeshData } from './mesh';
 
 const VERT = /* glsl */ `
@@ -164,7 +164,7 @@ export function createScene3D(canvas: HTMLCanvasElement): Scene3D | null {
 
       // Kamera wie die Canvas-Ansicht: gleiche Größe je Block, Mitte des Bauwerks leicht unter der Bildmitte
       const { yaw, pitch, zoom } = o.view, cp = Math.cos(pitch), sp = Math.sin(pitch), F = extra.frame ?? R;
-      const s = Math.min(w, h) * 0.47 / (0.5 * Math.hypot(F.W, F.H, F.D)) * zoom;
+      const s = blockScale(w, h, F.W, F.H, F.D, zoom);
       camera.left = -w / 2 / s;
       camera.right = w / 2 / s;
       camera.top = (h / 2 + 6) / s;
