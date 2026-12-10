@@ -4,7 +4,8 @@
    *   Wählen: Teil ziehen verschiebt (Umschalt: eine Achse, Alt: fein), Quadrate ändern Größe, Punkte, Spitze
    *   Block-Werkzeuge: Klicken oder Ziehen setzt, übermalt oder entfernt Blöcke; Alt+Klick nimmt einen Block auf.
    *   Pinselformen wie in Voxel-Editoren: Quader (Fläche ziehen, dann Höhe mit der Maus), Kugel, Linie
-   *   leere Fläche ziehen: drehen (3D) bzw. verschieben; rechte Maustaste: verschieben; Rad: zoomen
+   *   leere Fläche ziehen: drehen (3D) bzw. verschieben; Rad: zoomen
+   *   rechte Maustaste: drehen, mit jedem Werkzeug; mittlere Taste oder Umschalt + rechts: verschieben
    */
   import { onDestroy, onMount, untrack } from 'svelte';
   import { blockAt, boxCells, groundCell, lineCells, raycast, sphereCells, type V3 as GV3 } from '../../core/brush';
@@ -13,6 +14,7 @@
     clone, evalPart, evalSpot, movePart, moveSpot, partActive, zoneColor, type NumPart, type V3,
   } from '../../core/editor/doc';
   import { dragPartHandle, dragSpotHandle, partHandles, spotHandles, type Handle } from '../../core/editor/handles';
+  import { viewDrag } from '../../core/editor/mouse';
   import type { Env } from '../../core/template/expr';
   import type { PartJSON, SpotJSON } from '../../core/template/format';
   import {
@@ -258,7 +260,9 @@
     canvas.focus();
     const [x, y] = pos(e);
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    if (e.button === 2 || e.button === 1) { drag = { type: 'pan', x, y, moved: false, picked: true }; return; }
+    // rechte und mittlere Taste gehören immer der Ansicht, egal welches Werkzeug gewählt ist
+    const vd = viewDrag(e.button, e.shiftKey);
+    if (vd) { drag = { type: vd, x, y, moved: false, picked: true }; cursor = 'grabbing'; return; }
     if (shapeOp?.phase === 'height') { commitShape(); return; }
     if (isBlockTool(brush.tool) && ctx) {
       const tg = targetAt(x, y, e.altKey);
@@ -308,9 +312,27 @@
     return d;
   }
 
+  /** Ansicht drehen oder verschieben */
+  function viewMove(dr: { type: 'orbit' | 'pan'; x: number; y: number; moved: boolean }, px: number, py: number) {
+    const dx = px - dr.x, dy = py - dr.y;
+    if (Math.abs(dx) + Math.abs(dy) > 2) dr.moved = true;
+    if (dr.type === 'orbit') {
+      cam.yaw -= dx * 0.01;
+      cam.pitch = Math.max(0, Math.min(1.5, cam.pitch + dy * 0.006));
+      if (editor.view !== '3d') editor.view = '3d';
+      cam.top = false;
+    } else {
+      const a = scene!.onViewPlane(dr.x, dr.y, cam.target), b = scene!.onViewPlane(px, py, cam.target);
+      cam.target = [cam.target[0] - (b[0] - a[0]), cam.target[1] - (b[1] - a[1]), cam.target[2] - (b[2] - a[2])];
+    }
+    dr.x = px; dr.y = py;
+  }
+
   function move(e: PointerEvent) {
     if (!scene) return;
     const [px, py] = pos(e);
+    // Drehen mit rechts geht auch mitten in einer Pinselform (z. B. beim Wählen der Quaderhöhe)
+    if (drag && (drag.type === 'orbit' || drag.type === 'pan')) { viewMove(drag, px, py); return; }
     if (shapeOp) {
       const op = shapeOp;
       if (op.phase === 'drag') {
@@ -347,21 +369,7 @@
       return;
     }
     const snapStep = e.altKey ? 0.01 : 0.05;
-    if (dr.type === 'orbit' || dr.type === 'pan') {
-      const dx = px - dr.x, dy = py - dr.y;
-      if (Math.abs(dx) + Math.abs(dy) > 2) dr.moved = true;
-      if (dr.type === 'orbit') {
-        cam.yaw -= dx * 0.01;
-        cam.pitch = Math.max(0, Math.min(1.5, cam.pitch + dy * 0.006));
-        if (editor.view !== '3d') editor.view = '3d';
-        cam.top = false;
-      } else {
-        const a = scene.onViewPlane(dr.x, dr.y, cam.target), b = scene.onViewPlane(px, py, cam.target);
-        cam.target = [cam.target[0] - (b[0] - a[0]), cam.target[1] - (b[1] - a[1]), cam.target[2] - (b[2] - a[2])];
-      }
-      dr.x = px; dr.y = py;
-      return;
-    }
+    if (dr.type === 'orbit' || dr.type === 'pan') return;
     if (!t) return;
     dr.moved = true;
     if (dr.type === 'part') {
@@ -387,6 +395,8 @@
   }
 
   function up() {
+    // Ende eines Drehens mit rechts: eine angefangene Pinselform bleibt, wie sie ist
+    if (shapeOp && drag && (drag.type === 'orbit' || drag.type === 'pan')) { drag = null; cursor = 'grab'; return; }
     if (shapeOp?.phase === 'drag') {
       // Quader: erst die Grundfläche, dann die Höhe mit der Maus; Kugel und Linie sind fertig
       if (shapeOp.shape === 'box') { shapeOp.phase = 'height'; previewShape(shapeOp); }
@@ -476,9 +486,9 @@
   const hint = $derived(
     shapePreview ? `${shapePreview.n.toLocaleString('de-DE')} Blöcke${shapePreview.n > MAX_SHAPE_CELLS ? ' – zu viele, nur ein Teil wird gesetzt' : ''}${shapePreview.h !== null ? ` · Höhe ${shapePreview.h} · Klicken setzt, Esc bricht ab` : ''}`
       : toolInfo && toolInfo[0] !== 'pick' && brush.shape !== 'block' ? `${toolInfo[1]} · ${shapeInfo[1]}: ${shapeInfo[2]}${brush.mirror ? ' · gespiegelt' : ''}`
-      : toolInfo ? `${toolInfo[1]}: ${toolInfo[2]}${brush.mirror ? ' · gespiegelt' : ''} · Alt+Klick nimmt einen Block auf · Ziehen auf leerer Fläche dreht`
-      : editor.sel ? 'Ziehen verschiebt · Quadrate ändern die Größe · Umschalt: eine Achse · Alt: fein'
-      : editor.view === '3d' ? 'Teil anklicken zum Bearbeiten · Ziehen dreht die Ansicht · Rad zoomt' : 'Teil anklicken zum Bearbeiten · Ziehen verschiebt die Ansicht · Rad zoomt');
+      : toolInfo ? `${toolInfo[1]}: ${toolInfo[2]}${brush.mirror ? ' · gespiegelt' : ''} · Alt+Klick nimmt einen Block auf · Rechte Maustaste dreht`
+      : editor.sel ? 'Ziehen verschiebt · Quadrate ändern die Größe · Umschalt: eine Achse · Alt: fein · Rechte Maustaste dreht'
+      : editor.view === '3d' ? 'Teil anklicken zum Bearbeiten · Ziehen oder rechte Maustaste dreht · Rad zoomt' : 'Teil anklicken zum Bearbeiten · Ziehen verschiebt, rechte Maustaste dreht · Rad zoomt');
 </script>
 
 <svelte:window onkeydown={key} />
@@ -553,7 +563,8 @@
         <dt>Bild↑ / Bild↓</dt><dd>Ebenen zeigen (Blöcke)</dd>
         <dt>Strg + Z / Y</dt><dd>rückgängig / wiederholen</dd>
         <dt>1 – 4 · F{blocksOnly ? '' : ' · B'}</dt><dd>Ansichten · einpassen{blocksOnly ? '' : ' · Formen/Blöcke'}</dd>
-        <dt>Rechte Maustaste</dt><dd>Ansicht verschieben</dd>
+        <dt>Rechte Maustaste</dt><dd>Ansicht drehen, mit jedem Werkzeug</dd>
+        <dt>Mittlere Taste · Umschalt + rechts</dt><dd>Ansicht verschieben</dd>
       </dl>
     </div>
   {/if}

@@ -45,7 +45,8 @@
 {:else if editor.hello === 'build'}
   <div class="ed-hello">
     <b>Leere Baufläche.</b> Wähle links unten einen Block und klicke auf den Boden. Quader, Kugel und Linie setzen viele
-    Blöcke auf einmal, Spiegeln baut beide Seiten gleich. Alles wird sofort gespeichert.
+    Blöcke auf einmal, Spiegeln baut beide Seiten gleich. Mit der rechten Maustaste drehst du die Ansicht, das Mausrad zoomt.
+    Alles wird sofort gespeichert.
   </div>
 {/if}
 
