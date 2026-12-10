@@ -3,7 +3,7 @@
   import { onDestroy, onMount, untrack } from 'svelte';
   import type { BuildResult } from '../core/types';
   import { fitCanvas, readTheme } from '../render/canvas';
-  import { DEFAULT_VIEW, clampPitch, drawIso } from '../render/iso';
+  import { DEFAULT_VIEW, clampPitch, drawIso, viewFrame } from '../render/iso';
   import { compassMarks } from '../render/compass';
   import type { Scene3D } from '../render/scene3d';
   import { settings, subject, theme } from '../lib/state.svelte';
@@ -52,7 +52,7 @@
     void theme.tick;
     if (!w || !h || !canvas || !ready) return;
     const o = { view, world: settings.world, cutLayer: settings.cut ? layer : null };
-    if (scene) scene.draw(R, o, readTheme(), w, h, { frame: ctx?.base });
+    if (scene) scene.draw(R, o, readTheme(), w, h, { frame: viewFrame(ctx?.base, R) });
     else drawIso(fitCanvas(canvas, w, h), w, h, R, o, readTheme());
   });
 
