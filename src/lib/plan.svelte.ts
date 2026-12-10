@@ -1,6 +1,6 @@
-/* Zustand des Ebenenplans: Standort im Spiel, Ansicht, abgehakte Reihen. Eigener Speicher, „Alles zurücksetzen“ lässt ihn stehen. */
+/* Zustand des Ebenenplans: Standort im Spiel, Ansicht, abgehakte Reihen, zuletzt angesehene Ebene. Eigener Speicher, „Alles zurücksetzen“ lässt ihn stehen. */
 
-import { parsePos, type Pos } from '../core/plan';
+import { parsePos, readLayers, type Pos } from '../core/plan';
 
 const KEY = 'tierstatue-plan-v1';
 /** Höchstzahl gemerkter Reihen je Tier bzw. Bauwerk; älteste fallen zuerst heraus */
@@ -12,10 +12,12 @@ interface PlanState {
   changes: boolean;
   /** Tier- bzw. Bauwerk-ID → abgehakte Reihenschlüssel, in der Reihenfolge des Abhakens */
   done: Record<string, string[]>;
+  /** Tier- bzw. Bauwerk-ID → zuletzt angesehene Ebene; gehört zum jeweiligen Bauplan */
+  layers: Record<string, number>;
 }
 
 function load(): PlanState {
-  const s: PlanState = { pos: null, changes: false, done: {} };
+  const s: PlanState = { pos: null, changes: false, done: {}, layers: {} };
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) || 'null');
     if (!raw || typeof raw !== 'object') return s;
@@ -24,6 +26,7 @@ function load(): PlanState {
     if (raw.done && typeof raw.done === 'object')
       for (const [id, list] of Object.entries(raw.done))
         if (Array.isArray(list)) s.done[id] = list.filter((k): k is string => typeof k === 'string').slice(-MAX_ROWS);
+    s.layers = readLayers(raw.layers);
   } catch { /* nichts gespeichert oder kaputt */ }
   return s;
 }
@@ -45,4 +48,9 @@ export function markRows(subject: string, keys: string[], on: boolean) {
 
 export function clearProgress(subject: string) {
   delete plan.done[subject];
+}
+
+/** Angesehene Ebene eines Bauplans merken */
+export function rememberLayer(subject: string, layer: number) {
+  if (plan.layers[subject] !== layer) plan.layers[subject] = layer;
 }

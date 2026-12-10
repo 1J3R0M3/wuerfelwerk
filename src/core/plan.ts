@@ -98,3 +98,20 @@ export function layerProgress(keys: string[], done: ReadonlySet<string>) {
   for (const k of keys) if (k) { rows++; if (done.has(k)) checked++; }
   return { rows, checked, complete: checked === rows };
 }
+
+/**
+ * Ebene beim Öffnen eines Bauplans: die dort zuletzt angesehene, sonst die erste über dem Sockel.
+ * Immer innerhalb des Rasters, auch wenn das Bauwerk inzwischen kleiner ist.
+ */
+export function startLayer(saved: number | undefined, H: number, pedH: number): number {
+  const v = saved !== undefined && Number.isInteger(saved) ? saved : pedH;
+  return Math.max(0, Math.min(H - 1, v));
+}
+
+/** Gespeicherte Ebenen je Bauplan aus dem Browser-Speicher lesen; Unbrauchbares fällt weg */
+export function readLayers(raw: unknown): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  for (const [id, v] of Object.entries(raw)) if (Number.isInteger(v) && (v as number) >= 0 && (v as number) < 4096) out[id] = v as number;
+  return out;
+}

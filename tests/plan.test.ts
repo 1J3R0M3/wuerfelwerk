@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cellKind, fmtCoord, layerDiff, layerProgress, parsePos, rowKeys, schematicOrigin, worldX, worldY, worldZ } from '../src/core/plan';
+import { cellKind, fmtCoord, layerDiff, layerProgress, parsePos, readLayers, rowKeys, schematicOrigin, startLayer, worldX, worldY, worldZ } from '../src/core/plan';
 import { buildCommands } from '../src/core/commands';
 import type { BuildResult } from '../src/core/types';
 
@@ -78,5 +78,22 @@ describe('Abhaken', () => {
     expect(layerProgress(k, new Set([k[0]]))).toEqual({ rows: 2, checked: 1, complete: false });
     expect(layerProgress(k, new Set(k))).toEqual({ rows: 2, checked: 2, complete: true });
     expect(layerProgress(['', ''], new Set()).complete).toBe(true);
+  });
+});
+
+describe('zuletzt angesehene Ebene', () => {
+  it('nimmt die gespeicherte Ebene, sonst die erste über dem Sockel', () => {
+    expect(startLayer(7, 20, 2)).toBe(7);
+    expect(startLayer(undefined, 20, 2)).toBe(2);
+    expect(startLayer(0, 20, 2)).toBe(0);
+  });
+  it('bleibt im Raster, wenn das Bauwerk kleiner geworden ist', () => {
+    expect(startLayer(30, 12, 2)).toBe(11);
+    expect(startLayer(undefined, 1, 3)).toBe(0);
+  });
+  it('liest nur brauchbare Werte aus dem Speicher', () => {
+    expect(readLayers({ cat: 5, cow: 0, bad: -1, half: 2.5, text: '3', huge: 1e9 })).toEqual({ cat: 5, cow: 0 });
+    expect(readLayers(null)).toEqual({});
+    expect(readLayers([1, 2])).toEqual({});
   });
 });
