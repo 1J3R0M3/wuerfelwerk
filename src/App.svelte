@@ -131,18 +131,19 @@
     <SettingsPanel {R} {def} onreset={reset} />
 
     <main>
-      <section class="views">
-        <ModelView {R} {ctx} {layer} {resetToken} busy={builder.busy} />
-        <LayerPlan {R} bind:layer animal={def.name} {compass} />
-      </section>
-
-      <!-- zwei Spalten, die sich unabhängig füllen: keine Lücke, wenn eine Karte höher ist -->
-      <section class="lower">
+      <!--
+        Zwei Spalten, die sich unabhängig füllen: links Modell, Materialliste, Export, rechts Ebenenplan und Befehle.
+        Ist der Ebenenplan höher als das Modell, rückt die Materialliste trotzdem direkt unter das Modell.
+        Schmal stehen alle Karten untereinander: Modell, Ebenenplan, Materialliste, Export, Befehle.
+      -->
+      <section class="board">
         <div class="col">
+          <ModelView {R} {ctx} {layer} {resetToken} busy={builder.busy} />
           <MaterialList {R} {title} />
           <ExportCard {R} {def} {title} />
         </div>
         <div class="col">
+          <LayerPlan {R} bind:layer animal={def.name} {compass} />
           <Commands {R} {title} />
         </div>
       </section>
