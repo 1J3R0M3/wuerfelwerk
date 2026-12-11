@@ -23,12 +23,16 @@
   let exporting = $state(false);
   let showMaterials = $state(false);
 
-  // Fortschritt über alle Ebenen, wie im Ebenenplan
+  // Fortschritt über alle Ebenen, wie im Ebenenplan; top: oberste Ebene, bis zu der von unten alles fertig ist
   const progress = $derived.by(() => {
     const done = new Set(plan.done[progressKey()] ?? []);
-    const p = rowKeys(R).map(k => layerProgress(k, done)).filter(x => x.rows);
-    return { total: p.length, finished: p.filter(x => x.complete).length };
+    const all = rowKeys(R).map(k => layerProgress(k, done)), p = all.filter(x => x.rows);
+    let top = -1;
+    while (top + 1 < all.length && all[top + 1].complete) top++;
+    return { total: p.length, finished: p.filter(x => x.complete).length, top };
   });
+  /** 3D zeigt nur, was schon gebaut ist */
+  let builtOnly = $state(false);
 
   function key(e: KeyboardEvent) {
     if (e.key === 'Escape' && !exporting) onclose();
@@ -53,7 +57,9 @@
   <div class="ba-body">
     <div class="ba-plan"><LayerPlan {R} bind:layer animal={def.name} {compass} /></div>
     <div class="ba-side">
-      <ModelView {R} {def} {ctx} {layer} {resetToken} {busy} title="3D" />
+      <ModelView {R} {def} {ctx} layer={builtOnly ? progress.top : layer} cut={builtOnly ? true : null} {resetToken} {busy}
+        title={builtOnly ? 'Schon gebaut' : '3D'} />
+      <label class="check"><input type="checkbox" bind:checked={builtOnly}> Im 3D nur zeigen, was schon fertig ist</label>
       {#if showMaterials}<MaterialList {R} {title} />{/if}
     </div>
   </div>

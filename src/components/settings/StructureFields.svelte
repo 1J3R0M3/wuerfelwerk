@@ -11,6 +11,24 @@
   import { ui } from '../../lib/ui.svelte';
   import { loadFile, newBuild, openSubject } from '../../lib/editor.svelte';
   import PixelIcon from '../PixelIcon.svelte';
+  import { theme } from '../../lib/state.svelte';
+  import { thumbnail } from '../../lib/thumbs';
+
+  // Vorschaubilder nacheinander im Leerlauf, damit die Liste sofort bedienbar ist
+  const SIZE = 36;
+  let urls = $state<Record<string, string>>({});
+  $effect(() => {
+    const list = library.structures.filter(d => d.blockCount > 0), key = `${theme.tick}`;
+    let stop = false, i = 0;
+    const next = () => {
+      if (stop || i >= list.length) return;
+      const d = list[i++];
+      urls[d.id] = thumbnail(d, SIZE, key);
+      setTimeout(next, 0);
+    };
+    setTimeout(next, 0);
+    return () => { stop = true; };
+  });
 
   let { def }: { def: StructureDef | null } = $props();
   let input: HTMLInputElement;
@@ -41,7 +59,8 @@
       {#each library.structures as d (d.id)}
         <li class:current={settings.animal === d.id}>
           <button type="button" class="tpl-pick" onclick={() => chooseBauwerk(d.id)} aria-pressed={settings.animal === d.id}>
-            <b>{d.name}</b> <span class="muted">· {size(d)}</span>
+            {#if urls[d.id]}<img class="th" src={urls[d.id]} alt="" width={SIZE} height={SIZE}>{:else}<span class="th" aria-hidden="true"></span>{/if}
+            <span><b>{d.name}</b> <span class="muted">· {size(d)}</span></span>
           </button>
           <span class="tpl-actions row">
             <button type="button" class="btn small" onclick={() => { chooseBauwerk(d.id); openSubject(d.id); }}
@@ -105,4 +124,7 @@
 
 <style>
   .row { flex: none; flex-wrap: nowrap; }
+  .tpl-pick { display: flex; align-items: center; gap: 8px; }
+  .th { flex: none; width: 36px; height: 36px; border-radius: 4px; background: var(--sunken); }
+  img.th { background: none; }
 </style>
