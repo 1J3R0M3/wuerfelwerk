@@ -9,7 +9,7 @@ import type { AnimalDefaults, AnimalMemory, BuildSettings, OptionDef, Settings, 
 /** Was gerade verfügbar ist: mitgelieferte und geladene Tiere, importierte Bauwerke */
 export type Registry = Record<string, Subject>;
 
-/** Knöpfe im Reiter „Figur“: Optionen der Vorlage, bei 3D-Modellen Achse und dünne Teile, bei Bauwerken keine */
+/** Knöpfe im Reiter „Figuren“: Optionen der Vorlage, bei 3D-Modellen Achse und dünne Teile, bei Bauwerken keine */
 export const subjectOptions = (def: Subject): OptionDef[] =>
   def.kind === 'animal' ? def.options : def.kind === 'mesh' ? meshOptions(def) : [];
 
@@ -34,6 +34,8 @@ export const RANGES = {
   pedMargin: { min: 0, max: 8, step: 1 },
   pedW: { min: 5, max: 64, step: 1 },
   pedD: { min: 5, max: 64, step: 1 },
+  pedX: { min: -30, max: 30, step: 1 },
+  pedZ: { min: -30, max: 30, step: 1 },
   pedH: { min: 1, max: 4, step: 1 },
 } as const;
 
@@ -58,7 +60,7 @@ export function defaultSettings(def: Subject): Settings {
   return {
     animal: def.id, opts: { ...d.opts }, coat: d.coat, eyes: d.eyes,
     scale: 1.2, meshH: 24, width: 1, length: 1, family: 'concrete', head: 1.0, facing: 'N', hollow: false,
-    pedestal: true, pedShape: 'rect', pedSize: 'auto', pedMargin: 1, pedW: 20, pedD: 20, pedH: 1, pedMat: 'stone_bricks',
+    pedestal: true, pedShape: 'rect', pedSize: 'auto', pedMargin: 1, pedW: 20, pedD: 20, pedX: 0, pedZ: 0, pedH: 1, pedMat: 'stone_bricks',
     seed: 7, slash: true, cut: false, world: true, per: {}, swaps: {},
   };
 }
@@ -158,7 +160,7 @@ export function buildInput(s: Settings): BuildSettings {
   return {
     animal: s.animal, opts: { ...s.opts }, coat: s.coat, eyes: s.eyes, scale: s.scale, meshH: s.meshH, width: s.width, length: s.length, family: s.family, head: s.head,
     facing: s.facing, hollow: s.hollow, pedestal: s.pedestal, pedShape: s.pedShape, pedSize: s.pedSize,
-    pedMargin: s.pedMargin, pedW: s.pedW, pedD: s.pedD, pedH: s.pedH, pedMat: s.pedMat, seed: s.seed, swaps: { ...s.swaps },
+    pedMargin: s.pedMargin, pedW: s.pedW, pedD: s.pedD, pedX: s.pedX, pedZ: s.pedZ, pedH: s.pedH, pedMat: s.pedMat, seed: s.seed, swaps: { ...s.swaps },
   };
 }
 
