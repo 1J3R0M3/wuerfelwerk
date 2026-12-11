@@ -134,6 +134,51 @@ describe('Sockel', () => {
     expect(R.ped!.adjusted).toBe(true);
     expect(R.ped!.w).toBeGreaterThan(5);
   });
+  /** Kleinstes und größtes x und z der Figur (ohne Sockel) im Raster */
+  const figBox = (R: ReturnType<typeof buildStatue>) => {
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (let y = R.pedH; y < R.H; y++) for (let z = 0; z < R.D; z++) for (let x = 0; x < R.W; x++) {
+      if (!R.grid[(y * R.D + z) * R.W + x]) continue;
+      x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z);
+    }
+    return { x0, x1, z0, z1 };
+  };
+  const custom = (facing: 'N' | 'E' | 'S' | 'W', pedX: number, pedZ: number, pedShape: 'rect' | 'round' = 'rect') =>
+    buildStatue(cat, { ...buildInput(defaultSettings(cat)), facing, pedShape, pedSize: 'custom', pedW: 24, pedD: 24, pedX, pedZ });
+
+  it('eigene Maße: die Figur lässt sich in jeder Blickrichtung nach Osten und Süden verschieben', () => {
+    for (const f of ['N', 'E', 'S', 'W'] as const) {
+      const mid = custom(f, 0, 0), moved = custom(f, 3, -2);
+      expect(mid.ped!.x).toBe(0);
+      expect(moved.ped!.x).toBe(3);
+      expect(moved.ped!.z).toBe(-2);
+      expect([moved.W, moved.D]).toEqual([mid.W, mid.D]);
+      const a = figBox(mid), b = figBox(moved);
+      expect(b.x0 - a.x0).toBe(3);
+      expect(b.z0 - a.z0).toBe(-2);
+    }
+  });
+  it('eigene Maße: weiter als bis zum Rand geht es nicht', () => {
+    for (const f of ['N', 'E', 'S', 'W'] as const) {
+      const R = custom(f, 30, -30), box = figBox(R);
+      expect(R.ped!.x).toBe(R.ped!.room!.x[1]);
+      expect(R.ped!.z).toBe(R.ped!.room!.z[0]);
+      expect(box.x1).toBe(R.W - 1);
+      expect(box.z0).toBe(0);
+      expect(R.ped!.w).toBe(24);
+    }
+  });
+  it('eigene Maße, rund und verschoben: unter jeder Spalte der Figur liegt Sockel', () => {
+    const R = custom('E', 4, 3, 'round'), top = R.pedH - 1;
+    for (let y = R.pedH; y < R.H; y++) for (let z = 0; z < R.D; z++) for (let x = 0; x < R.W; x++)
+      if (R.grid[(y * R.D + z) * R.W + x]) expect(R.grid[(top * R.D + z) * R.W + x]).not.toBe(0);
+  });
+  it('automatische Größe ignoriert die Verschiebung', () => {
+    const a = buildStatue(cat, buildInput(defaultSettings(cat)));
+    const b = buildStatue(cat, { ...buildInput(defaultSettings(cat)), pedX: 5, pedZ: 5 });
+    expect(Array.from(b.grid)).toEqual(Array.from(a.grid));
+    expect(b.ped!.x).toBeUndefined();
+  });
   it('erste Ebene ist voll belegt', () => {
     const R = buildStatue(cat, buildInput(defaultSettings(cat)));
     expect(R.pedH).toBe(1);

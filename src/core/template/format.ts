@@ -38,7 +38,7 @@ export interface SubzoneJSON { zone: string; where: Partial<Record<WhereKey, Num
 interface PartCommon {
   /** Name, auf den andere Teile mit "unless" verweisen können */
   id?: string;
-  /** Körperzone: bestimmt Farbe und Namen in „Blöcke selbst wählen“ */
+  /** Körperzone: bestimmt Farbe und Namen in „Materialien“ */
   zone: string;
   when?: When;
   /** links und rechts gespiegelt (nutzt |x|) */

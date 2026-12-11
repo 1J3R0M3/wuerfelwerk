@@ -135,6 +135,9 @@ export interface Settings {
   pedMargin: number;
   pedW: number;
   pedD: number;
+  /** Lage der Figur auf einer Grundfläche in eigenen Maßen: Blöcke nach Osten bzw. Süden, 0 = mittig */
+  pedX: number;
+  pedZ: number;
   pedH: number;
   pedMat: string;
   seed: number;
@@ -164,7 +167,11 @@ export interface BuildResult {
   statueW: number;
   statueL: number;
   pedH: number;
-  ped: { w: number; d: number; adjusted: boolean } | null;
+  /**
+   * Grundfläche in Blöcken (Ost–West, Nord–Süd). Bei eigenen Maßen außerdem die tatsächliche Lage der Figur darauf (x, z)
+   * und wie weit sie sich verschieben lässt (room), beides in Blöcken nach Osten bzw. Süden.
+   */
+  ped: { w: number; d: number; adjusted: boolean; x?: number; z?: number; room?: { x: [number, number]; z: [number, number] } } | null;
   /** Gitterposition der Modellzelle (0, 0, 0), damit die Werkstatt Formen über die Blöcke legen kann */
   origin: [x: number, y: number, z: number];
   /** Körperteile: [Name, häufigster Standard-Block], nach Größe sortiert */

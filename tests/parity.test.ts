@@ -26,7 +26,8 @@ const toLegacy = (s: BuildSettings) => {
 
 const norm = (R: BuildResult) => ({
   W: R.W, H: R.H, D: R.D, grid: Array.from(R.grid), pal: R.pal, counts: R.counts, total: R.total,
-  statueH: R.statueH, pedH: R.pedH, ped: R.ped, roles: R.roles,
+  // die alte Fassung kennt keine Lage der Figur auf dem Sockel (x, z, room): nur Größe vergleichen
+  statueH: R.statueH, pedH: R.pedH, ped: R.ped && { w: R.ped.w, d: R.ped.d, adjusted: R.ped.adjusted }, roles: R.roles,
 });
 
 const same = (s: BuildSettings) =>

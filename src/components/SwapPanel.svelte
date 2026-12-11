@@ -17,7 +17,7 @@
 </script>
 
 <details class="grp swaps" {open}>
-  <summary><span class="lbl">Blöcke selbst wählen</span><span class="count">{changed ? `${changed} geändert` : ''}</span></summary>
+  <summary><span class="lbl">Materialien</span><span class="count">{changed ? `${changed} geändert` : ''}</span></summary>
   <p class="hint">{hint}</p>
   <div class="swap-list">
     {#each roles as [label, def], n (label)}

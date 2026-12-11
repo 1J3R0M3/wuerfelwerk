@@ -2,7 +2,7 @@
   import PixelIcon from './PixelIcon.svelte';
   import { blockInfo, fullId } from '../core/blockinfo';
   import { layerCounts } from '../core/materials';
-  import { cellKind, fmtCoord, layerDiff, layerProgress, parsePos, rowKeys, worldX, worldY, worldZ } from '../core/plan';
+  import { cellKind, fmtCoord, layerDiff, layerProgress, rowKeys, worldX, worldY, worldZ } from '../core/plan';
   import type { BuildResult } from '../core/types';
   import { fitCanvas, readTheme } from '../render/canvas';
   import { drawPlan, planGeom, planHit } from '../render/plan';
@@ -83,17 +83,6 @@
     if (confirm('Alle Haken für dieses Tier bzw. Bauwerk entfernen?')) clearProgress(settings.animal);
   }
 
-  // Standort im Spiel
-  const fmtPos = (p: readonly number[]) => p.map(fmtCoord).join(' ');
-  let posText = $state(plan.pos ? plan.pos.join(' ') : '');
-  const posBad = $derived(posText.trim() !== '' && !parsePos(posText));
-  function typePos(text: string) {
-    posText = text;
-    const p = parsePos(text);
-    if (p) plan.pos = p;
-    else if (!text.trim()) plan.pos = null;
-  }
-  function clearPos() { posText = ''; plan.pos = null; }
 
   const layerLabel = (i: number, p: { rows: number; checked: number; complete: boolean }) =>
     `Ebene ${i + 1}: ` + (!p.rows ? 'leer' : p.complete ? 'fertig' : p.checked ? `${p.checked} von ${p.rows} Reihen` : 'offen');
@@ -105,21 +94,8 @@
     <span class="badge">{compass}</span>
   </div>
 
-  <details class="coords">
-    <summary>Koordinaten im Spiel <span class="muted">{pos ? `· Standort ${fmtPos(pos)}` : '· aus'}</span></summary>
-    <p class="note">Stell dich dorthin, wo du auch die Befehle eingeben oder die Schematic einfügen würdest, drück F3 und trag die drei
-      Zahlen aus der Zeile „Block:“ ein. Der Plan zeigt dann am Rand X und Z wie im Spiel und zu jeder Ebene ihr Y.</p>
-    <div class="coords-row">
-      <input type="text" spellcheck="false" autocomplete="off" placeholder="z. B. 120 64 -38" aria-label="Standort X Y Z"
-        aria-invalid={posBad} value={posText} oninput={e => typePos(e.currentTarget.value)}>
-      <button type="button" class="btn" onclick={clearPos} disabled={!pos && !posText}>Löschen</button>
-    </div>
-    <p class="coords-msg" aria-live="polite">
-      {#if posBad}Bitte genau drei ganze Zahlen eingeben: X Y Z.
-      {:else if pos}Nordwest-Ecke von Ebene 1: X <b>{fmtCoord(worldX(pos, 0))}</b> · Y <b>{fmtCoord(worldY(pos, 0))}</b> · Z <b>{fmtCoord(worldZ(pos, 0))}</b>, also ein Block östlich und südlich von dir.
-      {/if}
-    </p>
-  </details>
+
+  {#if pos}<p class="note">Standort im Spiel: <span class="mono">{pos.map(fmtCoord).join(' ')}</span> · ändern unter „Bauen“</p>{/if}
 
   <div class="layer-title">
     <strong>Ebene {layer + 1} von {R.H}{#if cur.rows && cur.complete}<span class="tick" aria-label="fertig"> ✓</span>{/if}</strong>

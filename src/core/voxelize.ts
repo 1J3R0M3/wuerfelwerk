@@ -48,6 +48,13 @@ const ROT = {
   E: (x: number, z: number) => [-z, x],
   W: (x: number, z: number) => [z, -x],
 } as const;
+/** Umkehrung von ROT für Richtungen: Weltrichtung → Figurrichtung */
+const UNROT = {
+  N: (x: number, z: number) => [x, z],
+  S: (x: number, z: number) => [-x, -z],
+  E: (x: number, z: number) => [z, -x],
+  W: (x: number, z: number) => [-z, x],
+} as const;
 
 /**
  * Schwebende Teile verbinden: Jede Gruppe von Blöcken, die nicht (über Flächen) mit dem Boden verbunden ist,
@@ -132,7 +139,7 @@ export function buildStatue(A: Subject, st: BuildSettings, opts: BuildOptions = 
 function meshFigure(M: MeshDef, st: BuildSettings): Figure {
   const up: MeshUp = st.opts.up === 'y' || st.opts.up === 'x' || st.opts.up === 'z' ? st.opts.up : M.up;
   const v = voxelizeMesh(M.positions, { up, height: st.meshH, width: st.width, length: st.length, thin: st.opts.thin !== 'drop', tri: M.tri });
-  // je Teil bzw. Farbe ein Block, „Blöcke selbst wählen“ kann ihn tauschen
+  // je Teil bzw. Farbe ein Block, „Materialien“ kann ihn tauschen
   const base = M.groups.map(g => meshGroupBlock(g, st.family));
   const ids = M.groups.map((g, i) => { const swap = st.swaps[g.name]; return isBlock(swap) ? swap : base[i]; });
   const cells: Cell[] = [], roles: Roles = {};
@@ -150,7 +157,7 @@ function meshFigure(M: MeshDef, st: BuildSettings): Figure {
   return { cells, roles, ...bounds(cells) };
 }
 
-/** Importiertes Bauwerk: feste Blöcke, „Blöcke selbst wählen“ je Blockart */
+/** Importiertes Bauwerk: feste Blöcke, „Materialien“ je Blockart */
 function structureFigure(S: StructureDef, st: BuildSettings): Figure {
   const { W, H, D, data, palette } = S, cells: Cell[] = [], roles: Roles = {};
   // Name je Paletteneintrag; gleiche Namen für verschiedene Blöcke bekommen die ID dazu
@@ -261,7 +268,7 @@ function animalFigure(A: AnimalDef, st: BuildSettings, opts: BuildOptions): Figu
   // Blöcke zuordnen
   const fam = st.family, dFam = fam === 'terracotta' ? 'concrete' : fam, per = Math.max(1.6, step * 2.4);
   const cells: Cell[] = [];
-  const roles: Roles = {}; // Körperteil → Standard-Blöcke, für „Blöcke selbst wählen“
+  const roles: Roles = {}; // Körperteil → Standard-Blöcke, für „Materialien“
   const zoneLabel = { ...ZONE_LABEL, ...A.zoneLabels };
   for (const v of V.values()) {
     let id: string, label = v.inner ? 'Innenohren' : zoneLabel[v.zone] || 'Fell';
@@ -295,7 +302,16 @@ function finish(fig: Figure, st: BuildSettings): BuildResult {
     // Grundfläche: eckig oder rund, automatisch mit Rand oder in eigenen Maßen. Sie wächst, bis die ganze Figur darauf passt.
     const proj = [...new Set(cells.map(c => c[0] + ',' + c[2]))].map(s => s.split(',').map(Number));
     const fw = maxI - minI + 1, fd = maxK - minK + 1, swap = st.facing === 'E' || st.facing === 'W', round = st.pedShape === 'round';
-    const place = (w: number, d: number) => ({ i0: minI - Math.floor((w - fw) / 2), k0: minK - Math.floor((d - fd) / 2) });
+    const custom = st.pedSize === 'custom';
+    // Lage der Figur auf einer Grundfläche in eigenen Maßen: Verschiebung nach Osten (x) und Süden (z), in Figurrichtung umgerechnet.
+    // Sie wird so begrenzt, dass die Figur nicht über den Rand ragt; 0 = mittig.
+    const [wantI, wantK] = custom ? UNROT[st.facing](Math.round(st.pedX), Math.round(st.pedZ)) : [0, 0];
+    const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+    const place = (w: number, d: number) => {
+      const si = w - fw, sk = d - fd, ci = Math.floor(si / 2), ck = Math.floor(sk / 2);
+      const fi = clamp(wantI, -ci, si - ci), fk = clamp(wantK, -ck, sk - ck);
+      return { i0: minI - ci - fi, k0: minK - ck - fk, fi, fk, room: [-ci, si - ci, -ck, sk - ck] as const };
+    };
     const inside = (i: number, k: number, w: number, d: number, p: { i0: number; k0: number }) => {
       if (i < p.i0 || i > p.i0 + w - 1 || k < p.k0 || k > p.k0 + d - 1) return false;
       if (!round) return true;
@@ -311,7 +327,6 @@ function finish(fig: Figure, st: BuildSettings): BuildResult {
       }
       return [mi, mk];
     };
-    const custom = st.pedSize === 'custom';
     const reqW = swap ? st.pedD : st.pedW, reqD = swap ? st.pedW : st.pedD;
     let w = custom ? reqW : fw, d = custom ? reqD : fd;
     w = Math.max(w, fw); d = Math.max(d, fd);
@@ -326,6 +341,17 @@ function finish(fig: Figure, st: BuildSettings): BuildResult {
     for (let j = -pedH; j < 0; j++) for (let i = p.i0; i < p.i0 + w; i++) for (let k = p.k0; k < p.k0 + d; k++)
       if (inside(i, k, w, d, p)) cells.push([i, j, k, st.pedMat]);
     ped = { w: swap ? d : w, d: swap ? w : d, adjusted: custom && (w !== reqW || d !== reqD) };
+    if (custom) {
+      // tatsächliche Lage und möglicher Spielraum, zurück in Himmelsrichtungen
+      const rot = ROT[st.facing], [x, z] = rot(p.fi, p.fk).map(v => v + 0);
+      const [i0, i1, k0, k1] = p.room, corners = [rot(i0, k0), rot(i1, k1)];
+      ped.x = x;
+      ped.z = z;
+      ped.room = {
+        x: [Math.min(corners[0][0], corners[1][0]) + 0, Math.max(corners[0][0], corners[1][0]) + 0],
+        z: [Math.min(corners[0][1], corners[1][1]) + 0, Math.max(corners[0][1], corners[1][1]) + 0],
+      };
+    }
   }
 
   if (st.hollow) {

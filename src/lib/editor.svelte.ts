@@ -138,6 +138,12 @@ export function openFrom(def: AnimalDef) {
   else start(copyTemplate(def.source, freeId(`${def.id}-eigen`, taken), `${def.name} (Kopie)`.slice(0, 40)), null);
 }
 
+/** Kopie einer Figur im Editor öffnen; das Original bleibt unverändert */
+export function cloneFigure(def: AnimalDef) {
+  if (!mayReplace()) return;
+  start(copyTemplate(def.source, freeId(`${def.id}-kopie`, taken), `${def.name} (Kopie)`.slice(0, 40)), null);
+}
+
 /** Entwurf von früher weiterbearbeiten */
 export function resume() {
   if (!editor.doc) return;
