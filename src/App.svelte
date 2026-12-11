@@ -18,6 +18,7 @@
   import ExportCard from './components/ExportCard.svelte';
   import PixelIcon from './components/PixelIcon.svelte';
   import SiteNav from './components/SiteNav.svelte';
+  import BauAnsicht from './components/BauAnsicht.svelte';
   import { editor, loadFile } from './lib/editor.svelte';
   import LoadOverlay from './components/LoadOverlay.svelte';
   import { brushCtx } from './lib/brush.svelte';
@@ -141,6 +142,8 @@
   {:catch e}
     <p class="banner" role="alert">Der Editor ließ sich nicht laden: {e instanceof Error ? e.message : String(e)}. <a href="#/">Zurück</a></p>
   {/await}
+{:else if ui.full && ui.tab === 'bauen' && bau}
+  <BauAnsicht {R} def={bau} {ctx} bind:layer {compass} {title} busy={builder.busy} {resetToken} onclose={() => (ui.full = false)} />
 {:else}
 <div class="wrap" class:dropping={dragging}>
   <SiteNav />

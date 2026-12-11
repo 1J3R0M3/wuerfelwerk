@@ -23,6 +23,8 @@
     <button type="button" class="btn small" onclick={() => (ui.tab = 'bauwerke')}>Bauwerk wählen oder laden</button>
   </div>
 {:else}
+  <button type="button" class="btn primary" onclick={() => (ui.full = true)}
+    title="Ebenenplan und 3D groß, zum Bauen im Spiel; mit Export">Bauansicht öffnen</button>
   <p class="hint">Du baust <b>{def.name}</b>{#if def.origin}{' '}(aus {def.origin.name}){/if}. Ein anderes Bauwerk wählst du im Reiter „Bauwerke“.</p>
 
   <div class="grp">
