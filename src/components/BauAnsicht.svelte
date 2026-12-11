@@ -7,7 +7,7 @@
   import type { BrushCtx } from '../lib/brush.svelte';
   import { layerProgress, rowKeys } from '../core/plan';
   import { plan } from '../lib/plan.svelte';
-  import { settings } from '../lib/state.svelte';
+  import { activeVorhaben, progressKey } from '../lib/vorhaben.svelte';
   import LayerPlan from './LayerPlan.svelte';
   import ModelView from './ModelView.svelte';
   import MaterialList from './MaterialList.svelte';
@@ -25,7 +25,7 @@
 
   // Fortschritt über alle Ebenen, wie im Ebenenplan
   const progress = $derived.by(() => {
-    const done = new Set(plan.done[settings.animal] ?? []);
+    const done = new Set(plan.done[progressKey()] ?? []);
     const p = rowKeys(R).map(k => layerProgress(k, done)).filter(x => x.rows);
     return { total: p.length, finished: p.filter(x => x.complete).length };
   });
@@ -39,7 +39,7 @@
 
 <div class="ba">
   <header class="ba-top">
-    <span class="ba-brand"><PixelIcon name="bricks" size={22} /><b>{def.name}</b></span>
+    <span class="ba-brand"><PixelIcon name="bricks" size={22} /><b>{activeVorhaben()?.name ?? def.name}</b></span>
     <span class="ba-prog" title="Fertige Ebenen">
       <span class="bar" aria-hidden="true"><i style:width="{progress.total ? (progress.finished / progress.total) * 100 : 0}%"></i></span>
       {progress.finished} von {progress.total} Ebenen fertig

@@ -7,6 +7,7 @@
   import { bauwerkDef, resetSettings, saveBuildSettings, settings } from './lib/state.svelte';
   import { figure, figureDef, preset, resetPreset, saveFigures } from './lib/figures.svelte';
   import { ui } from './lib/ui.svelte';
+  import { progressKey, saveVorhaben, syncActive } from './lib/vorhaben.svelte';
   import { noteSeen, readNote } from './lib/migrate';
   import { actions, saveFigureAsBauwerk } from './lib/actions.svelte';
   import SettingsPanel from './components/SettingsPanel.svelte';
@@ -72,7 +73,7 @@
    * Maßgeblich ist die Figur, zu der das angezeigte Raster gehört (built.def), nicht die gerade gewählte:
    * so passt die Ebene immer zum Raster, auch während der Worker noch rechnet.
    */
-  const planId = $derived(built.def.id);
+  const planId = $derived(built.def === bau ? progressKey() : built.def.id);
   let layerOf = untrack(() => planId);
   let layer = $state(untrack(() => startLayer(plan.layers[planId], R.H, R.pedH)));
   let resetToken = $state(0);
@@ -91,6 +92,8 @@
 
   $effect(() => saveBuildSettings($state.snapshot(settings)));
   $effect(() => saveFigures($state.snapshot(figure)));
+  $effect(syncActive);
+  $effect(saveVorhaben);
 
   /* Einmaliger Hinweis nach der Übernahme alter Daten */
   const note = readNote();

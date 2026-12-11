@@ -124,15 +124,18 @@ passiert. Geladene Dateien bleiben im Browser gespeichert
 - **Bauen** gilt für das gewählte Bauwerk: Drehung, Grundfläche, Hohlbau, Materialien und Koordinaten im Spiel.
   Bauwerke aus Figuren kennen ihre Teile (Kopf, Augen, Flecken …): Materialien lassen sich dann „nach Teilen“ oder
   „nach Blockart“ tauschen.
+  **„Bauansicht öffnen“** zeigt Ebenenplan und 3D groß (`#/bauen/ansicht`), „Exportieren …“ öffnet ein Fenster mit
+  `.schem`, `.litematic`, `.nbt` und Befehlen. Als **Bauvorhaben** merkt man sich Bauwerk, Einstellungen, Standort und
+  Fortschritt unter einem Namen, etwa um dasselbe Bauwerk zweimal zu bauen.
 
 Daten aus der Zeit vor dieser Aufteilung werden beim ersten Start übernommen: Figuren, die man von Hand geändert oder
 schon teilweise gebaut hatte, werden Bauwerke mit diesen Änderungen und Haken. Die alten Speicherschlüssel bleiben stehen.
 
 ## Unterseiten
 
-Die Seite hat zwei Unterseiten, oben rechts umschaltbar: **Bauplan** (`#/`, die Standardansicht mit Vorschau,
-Ebenenplan, Materialliste und Befehlen) und **Editor** (`#/editor` für die eigene Figur im Entwurf,
-`#/editor/<id>` für die Blöcke einer Figur, eines Bauwerks oder 3D-Modells). Die Unterseiten hängen nur an der
+Die drei Schritte haben eigene Adressen (`#/figuren`, `#/bauwerke`, `#/bauen`, dazu `#/bauen/ansicht`); `#/` öffnet
+den zuletzt gewählten. Der **Editor** liegt unter `#/editor` (eigene Figur im Entwurf) und `#/editor/<id>` (Blöcke eines
+Bauwerks). Die Unterseiten hängen nur an der
 Adresse hinter `#`: „Zurück“ im Browser schließt den Editor, Neuladen bleibt auf der Unterseite, und auf dem Webspace
 ist keine Server-Einstellung nötig. Der Editor wird erst beim ersten Öffnen nachgeladen.
 
