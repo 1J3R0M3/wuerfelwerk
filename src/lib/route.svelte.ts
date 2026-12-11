@@ -7,7 +7,8 @@
 
 import { untrack } from 'svelte';
 import { close, editor, openNew, openSubject, resume } from './editor.svelte';
-import { chooseAnimal, settings } from './state.svelte';
+import { chooseBauwerk, settings } from './state.svelte';
+import { chooseFigure } from './figures.svelte';
 import { library } from './templates.svelte';
 
 export type Page = { name: 'plan' } | { name: 'editor'; subject: string | null };
@@ -38,13 +39,16 @@ function apply(p: Page) {
   if (p.name === 'plan') {
     if (editor.open) close();
   } else if (p.subject) {
-    if (!Object.hasOwn(library.all, p.subject)) {
-      // Bauwerk gibt es hier nicht (gelöscht oder Link von einem anderen Rechner)
+    const d = Object.hasOwn(library.all, p.subject) ? library.all[p.subject] : null;
+    if (d?.kind !== 'structure') {
+      // Bauwerk gibt es hier nicht (gelöscht, Link von einem anderen Rechner) oder es ist eine Figur (frühere Links
+      // auf den Block-Editor von Tieren und 3D-Modellen): dann die Figur wählen
+      if (d) chooseFigure(d.id);
       if (editor.open) close();
       history.replaceState(null, '', PLAN_HREF);
     } else if (!editor.open || editor.subject !== p.subject) {
-      // Der Block-Editor baut mit den Einstellungen des Bauplans: dort muss dieselbe Figur gewählt sein
-      if (settings.animal !== p.subject) chooseAnimal(p.subject);
+      // Der Block-Editor baut mit den Einstellungen fürs Bauen: dort muss dasselbe Bauwerk gewählt sein
+      if (settings.animal !== p.subject) chooseBauwerk(p.subject);
       openSubject(p.subject);
     }
   } else if (!editor.open || editor.subject) {

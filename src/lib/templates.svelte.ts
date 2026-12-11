@@ -8,7 +8,9 @@ import { BUILTIN } from '../core/animals';
 import { importStructure } from '../core/import';
 import { MESH_EXTENSIONS, MeshError, parseModelFile, type Progress } from '../core/mesh';
 import { loadTemplate } from '../core/template';
-import type { AnimalDef, MeshDef, StructureDef, Subject } from '../core/types';
+import type { AnimalDef, BuildResult, MeshDef, PartMap, StructureDef, StructureOrigin, Subject } from '../core/types';
+import { freeName, structureFromBuild } from '../core/bauwerk';
+import { exportFile } from '../core/export';
 import { isZip } from '../core/zip';
 import { download } from './download';
 import { idbAll, idbAvailable, idbDelete, idbPut } from './idb';
@@ -18,6 +20,8 @@ const STORE = 'tierstatue-vorlagen';
 const STORE_IMPORTS = 'tierstatue-importe';
 const STORE_MESHES = 'tierstatue-modelle';
 const STORE_OWN = 'tierstatue-eigenbau';
+/** id-Anfang gespeicherter Bauwerke (aus Figuren oder Kopien); importierte Dateien heißen bau-… */
+const SAVED = 'bauwerk-';
 /** größte Vorlagendatei */
 export const MAX_FILE = 256 * 1024;
 /** größte Bauwerk-Datei */
@@ -101,7 +105,8 @@ function persistFiles(key: string, list: { fileName: string; bytes: Uint8Array }
 
 /** Eine Datei merken; true, wenn es geklappt hat */
 async function remember(kind: 'structure' | 'mesh', d: StructureDef | MeshDef): Promise<boolean> {
-  if (useIdb && await idbPut({ id: d.id, kind, fileName: d.fileName, bytes: d.bytes })) return true;
+  const extra = d.kind === 'structure' ? { name: d.name, ...(d.parts ? { parts: d.parts } : {}), ...(d.origin ? { origin: d.origin } : {}) } : {};
+  if (useIdb && await idbPut({ id: d.id, kind, fileName: d.fileName, bytes: d.bytes, ...extra })) return true;
   return kind === 'mesh' ? persistFiles(STORE_MESHES, meshes) : persistFiles(STORE_IMPORTS, structures.filter(s => !isOwn(s)));
 }
 function drop(kind: 'structure' | 'mesh', id: string) {
@@ -141,7 +146,7 @@ function storedFiles(key: string): { fileName: string; bytes: Uint8Array }[] {
 /** Beim Start: gespeicherte Bauwerke und 3D-Modelle wieder einlesen, alte Einträge aus localStorage umziehen */
 export async function restoreImports() {
   useIdb = await idbAvailable();
-  const files: { id?: string; kind: 'structure' | 'mesh'; fileName: string; bytes: Uint8Array }[] = [];
+  const files: { id?: string; kind: 'structure' | 'mesh'; fileName: string; bytes: Uint8Array; name?: string; parts?: PartMap; origin?: StructureOrigin }[] = [];
   if (useIdb) files.push(...await idbAll());
   let legacy = 0;
   try {
@@ -153,7 +158,14 @@ export async function restoreImports() {
     try {
       if (f.kind === 'structure') {
         const r = await toStructure(f.bytes, f.fileName);
-        if (r.ok && !out.some(d => d.id === r.def.id)) out.push(r.def);
+        if (!r.ok) continue;
+        const d: StructureDef = { ...r.def };
+        // aus einer Figur gespeichert: eigene id; umbenannt: eigener Name; Teile nur, wenn sie zum Raster passen
+        if (f.id?.startsWith(SAVED)) d.id = f.id;
+        if (typeof f.name === 'string' && f.name.trim()) d.name = f.name.trim().slice(0, 60);
+        if (f.parts && Array.isArray(f.parts.names) && f.parts.data?.length === d.W * d.H * d.D) d.parts = { names: f.parts.names, data: f.parts.data };
+        if (f.origin && typeof f.origin.figure === 'string') d.origin = { figure: f.origin.figure, name: String(f.origin.name ?? '') };
+        if (!out.some(x => x.id === d.id)) out.push(d);
       } else {
         const r = await toMesh(f.bytes, f.fileName);
         if (r?.ok && !models.some(d => d.id === r.def.id)) models.push(r.def);
@@ -219,12 +231,26 @@ export const library = {
     persistOwn();
     return d;
   },
-  /** Eigenes Bauwerk umbenennen */
+  /** Bauwerk umbenennen: eigene in localStorage, alle anderen mit ihrer Datei in IndexedDB */
   rename(id: string, name: string) {
-    const clean = name.trim().slice(0, 60);
-    if (!clean) return;
-    structures = structures.map(d => d.id === id && isOwn(d) ? { ...d, name: clean, fileName: clean } : d);
-    persistOwn();
+    const clean = name.trim().slice(0, 60), d = structures.find(x => x.id === id);
+    if (!clean || !d || d.name === clean) return;
+    const next: StructureDef = isOwn(d) ? { ...d, name: clean, fileName: clean } : { ...d, name: clean };
+    structures = structures.map(x => x.id === id ? next : x);
+    if (isOwn(d)) persistOwn();
+    else void remember('structure', next);
+  },
+  /**
+   * Gebautes Raster als neues Bauwerk speichern (aus einer Figur oder als Kopie eines Bauwerks).
+   * Gespeichert wird es als .schem-Datei, so kann man es auch exportieren und wieder laden.
+   */
+  async saveBuild(R: BuildResult, parts: PartMap | undefined, name: string, origin?: StructureOrigin): Promise<{ def: StructureDef; saved: boolean }> {
+    const clean = freeName(name, structures.map(d => d.name));
+    const id = SAVED + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36);
+    const bytes = await exportFile(R, 'schem', { name: clean });
+    const def = structureFromBuild(R, parts, { id, name: clean, fileName: clean + '.schem', bytes, origin });
+    structures = [...structures, def];
+    return { def, saved: await remember('structure', def) };
   },
 };
 

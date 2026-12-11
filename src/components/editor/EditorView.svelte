@@ -432,6 +432,7 @@
 
   function chooseShape(sh: BrushShape) {
     cancelShape();
+    if (!blocksOnly) return;
     brush.shape = sh;
     if (!isBlockTool(brush.tool) || brush.tool === 'pick') chooseTool('add');
   }
@@ -439,6 +440,8 @@
   function chooseTool(tool: typeof brush.tool) {
     cancelShape();
     if (tool === 'select' && blocksOnly) return;
+    // Figuren ändert man über ihre Formen; Blöcke setzen geht nur an Bauwerken
+    if (isBlockTool(tool) && !blocksOnly) return;
     setTool(tool);
     if (isBlockTool(tool)) { editor.shapes = false; if (!blocksOnly) editor.tab = 'blocks'; }
     else if (editor.tab === 'blocks') editor.tab = 'parts';

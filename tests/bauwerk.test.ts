@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BUILTIN } from '../src/core/animals';
 import { applyEdits, cellKey, gridToFig, shapeAt, shapeKey, type Edits, type V3 } from '../src/core/brush';
 import { bakeFigure, bakeStructure, freeName, structureFromBuild } from '../src/core/bauwerk';
-import { migrateFigures, migrationJobs } from '../src/core/migrate';
+import { migrateFigures, migrationJobs, type BrushStore } from '../src/core/migrate';
 import { rowKeys } from '../src/core/plan';
 import { buildInput, defaultPreset, defaultSettings, figureInput, sanitize, sanitizeBuild } from '../src/core/settings';
 import type { BuildResult, BuildSettings, Settings } from '../src/core/types';
@@ -107,7 +107,7 @@ describe('Übernahme alter Daten', () => {
     const s = old({ animal: 'cat', scale: 1.2 });
     const figs = migrateFigures(s, BUILTIN);
     const cur = shapeAt(cat, figureInput(cat, figs.presets.cat)), other = { ...cur, scale: 2 };
-    const brush = { cat: { [shapeKey(cur)]: { at: cur, edits: { '0,0,0': null } }, [shapeKey(other)]: { at: other, edits: { '1,1,1': 'stone' } } } };
+    const brush: BrushStore = { cat: { [shapeKey(cur)]: { at: cur, edits: { '0,0,0': null } }, [shapeKey(other)]: { at: other, edits: { '1,1,1': 'stone' } } } };
     const jobs = migrationJobs(s, figs, brush, { cat: ['a'], dog: ['b'] }, { cat: 4 }, BUILTIN);
     expect(jobs).toHaveLength(3);
     const mine = jobs.filter(j => j.figure === 'cat');

@@ -1,23 +1,57 @@
 /* Gemeinsamer Zustand der Oberfläche */
 
-import { defaultSettings, loadSettings, switchAnimal, validAnimalState } from '../core/settings';
-import type { Subject } from '../core/types';
+import { defaultSettings, sanitizeBuild, switchAnimal } from '../core/settings';
+import type { Settings, StructureDef, Subject } from '../core/types';
 import { library, readFile } from './templates.svelte';
 import { forget } from './brush.svelte';
+import { chooseFigure, forgetFigure } from './figures.svelte';
+import { ui } from './ui.svelte';
+import { BUILD_KEY } from './keys';
 
-/** Alle Einstellungen. Wird beim Start aus dem Browser-Speicher geladen. */
-export const settings = $state(loadSettings(library.all));
+/**
+ * Einstellungen fürs Bauen: gewähltes Bauwerk (animal, leer = keins), Drehung, Sockel, Hohlbau, Tausch
+ * und Ansicht. Figuren haben ihre eigenen Presets (figures.svelte.ts).
+ * Gespeichert in wuerfelwerk-bauen-v1; beim ersten Start nach dem Umbau übernimmt lib/migrate.ts die alten Werte.
+ */
 
-/** Was gerade gebaut wird: Tier oder importiertes Bauwerk */
-export const subject = () => library.all[settings.animal] ?? library.all.cat;
+function load(): Settings {
+  try {
+    return sanitizeBuild(JSON.parse(localStorage.getItem(BUILD_KEY) || 'null'), library.all);
+  } catch {
+    return sanitizeBuild(null, library.all);
+  }
+}
+export const settings = $state(load());
 
-export function chooseAnimal(id: string) {
-  switchAnimal(settings, id, library.all);
+export function saveBuildSettings(s: Settings) {
+  try { localStorage.setItem(BUILD_KEY, JSON.stringify(s)); } catch { /* privates Fenster o. Ä. */ }
 }
 
-/** Alles auf Standard, das aktuelle Tier bzw. Bauwerk bleibt */
+/** Gewähltes Bauwerk oder null */
+export const bauwerkDef = (): StructureDef | null => {
+  const d = settings.animal ? library.all[settings.animal] : null;
+  return d?.kind === 'structure' ? d : null;
+};
+
+/** Bauwerk wählen. Aus Figuren gespeicherte Bauwerke tauschen beim ersten Mal nach Teilen, wie früher die Figuren. */
+export function chooseBauwerk(id: string) {
+  const d = library.all[id];
+  if (d?.kind !== 'structure' || id === settings.animal) return;
+  const known = Object.hasOwn(settings.per, id);
+  switchAnimal(settings, id, library.all);
+  if (!known && d.parts) settings.swapBy = 'part';
+}
+
+/** Figur oder Bauwerk wählen, je nachdem, was es ist */
+export function choose(d: Subject) {
+  if (d.kind === 'structure') chooseBauwerk(d.id);
+  else chooseFigure(d.id);
+}
+
+/** Bauen-Einstellungen auf Standard; das gewählte Bauwerk bleibt */
 export function resetSettings() {
-  Object.assign(settings, defaultSettings(subject()));
+  const keep = { animal: settings.animal, per: settings.per };
+  Object.assign(settings, defaultSettings(library.all.cat), keep);
 }
 
 /** Rückmeldung zur zuletzt geladenen Datei; busy und stage für die Ladeanzeige */
@@ -59,11 +93,12 @@ export async function addFile(file: File): Promise<Subject | null> {
     fileStatus.kind = kindOf(r.def);
     fileStatus.notes = r.notes;
     fileStatus.message = `„${r.def.name}“ ${r.replaced ? 'aktualisiert' : 'geladen'}.`;
-    // gleiche Datei neu geladen: Auswahl an die neue Fassung anpassen
-    if (settings.animal === r.def.id) validAnimalState(settings, r.def);
-    else chooseAnimal(r.def.id);
+    // gewählt wird das Geladene; bei gleicher Datei passt chooseFigure das Preset an die neue Fassung an
+    choose(r.def);
+    ui.tab = r.def.kind === 'structure' ? 'bauwerke' : 'figuren';
     return r.def;
   }
+  ui.tab = fileStatus.kind === 'structure' ? 'bauwerke' : 'figuren';
   fileStatus.message = `„${file.name}“ konnte nicht geladen werden:`;
   fileStatus.errors = r.errors;
   fileStatus.alert = true;
@@ -71,8 +106,10 @@ export async function addFile(file: File): Promise<Subject | null> {
 }
 
 export function removeEntry(id: string) {
-  if (settings.animal === id) chooseAnimal('cat');
-  delete settings.per[id];
+  if (library.all[id]?.kind === 'structure') {
+    if (settings.animal === id) settings.animal = '';
+    delete settings.per[id];
+  } else forgetFigure(id);
   library.remove(id);
   forget(id);
   fileStatus.message = '';

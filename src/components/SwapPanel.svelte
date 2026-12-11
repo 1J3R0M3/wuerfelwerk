@@ -5,14 +5,16 @@
   import BlockOptions from './BlockOptions.svelte';
 
   /** Körperteile der aktuellen Figur: [Name, Standard-Block] */
-  let { roles, hint, open = false }: { roles: [string, string][]; hint: string; open?: boolean } = $props();
+  /** by: Tausch je Blockart (settings.swaps) oder je Teil der Figur (settings.partSwaps) */
+  let { roles, hint, open = false, by = 'block' }: { roles: [string, string][]; hint: string; open?: boolean; by?: 'block' | 'part' } = $props();
 
-  const chosen = (label: string) => isBlock(settings.swaps[label]) ? settings.swaps[label] : '';
+  const map = $derived(by === 'part' ? settings.partSwaps : settings.swaps);
+  const chosen = (label: string) => isBlock(map[label]) ? map[label] : '';
   const changed = $derived(roles.filter(([label]) => chosen(label)).length);
 
   function set(label: string, id: string) {
-    if (id) settings.swaps[label] = id;
-    else delete settings.swaps[label];
+    if (id) map[label] = id;
+    else delete map[label];
   }
 </script>
 
@@ -31,5 +33,5 @@
       </div>
     {/each}
   </div>
-  <button type="button" class="btn small" hidden={!changed} onclick={() => (settings.swaps = {})}>Alle auf Standard</button>
+  <button type="button" class="btn small" hidden={!changed} onclick={() => { if (by === 'part') settings.partSwaps = {}; else settings.swaps = {}; }}>Alle auf Standard</button>
 </details>

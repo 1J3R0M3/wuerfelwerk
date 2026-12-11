@@ -90,14 +90,21 @@ export interface BrushCtx {
   axis: number | null;
 }
 
-/** Ohne Ergebnis (Vorlage scheitert, Ersatz-Katze) gibt es keinen Pinsel */
+/**
+ * Pinsel nur für Bauwerke: Figuren ändert man über ihre Formen. Ältere Änderungen an Figuren bleiben im Speicher
+ * (beim Umbau wurden daraus Bauwerke), werden aber nicht mehr angezeigt. Ohne Ergebnis gibt es keinen Pinsel.
+ */
 export function brushCtx(b: Built): BrushCtx | null {
-  if (b.error) return null;
+  if (b.error || b.def.kind !== 'structure') return null;
   const at = shapeAt(b.def, b.st), key = shapeKey(at), id = b.def.id;
   const edits = store[id]?.[key]?.edits ?? {};
-  const axis = b.def.kind === 'animal' ? 0 : b.def.kind === 'structure' ? b.def.W - 1 : null;
+  // Spiegelachse: Mitte der Datei (bei Bauwerken aus Figuren ist das die Mitte der Figur)
+  const axis = b.def.W - 1;
   return { id, key, at, facing: b.st.facing, base: b.R, edits, R: applyEdits(b.R, edits, b.st.facing), axis };
 }
+
+/** Änderungen von Hand an einem Bauwerk (zum Klonen) */
+export const editsOf = (id: string): Edits => store[id]?.['{}']?.edits ?? {};
 
 /** Änderungen derselben Figur bei anderen Einstellungen (Größe, Optionen …) */
 export function otherShapes(ctx: BrushCtx): { at: ShapeAt; n: number }[] {

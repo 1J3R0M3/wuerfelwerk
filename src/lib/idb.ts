@@ -9,6 +9,11 @@ export interface StoredFile {
   kind: 'structure' | 'mesh';
   fileName: string;
   bytes: Uint8Array;
+  /** Bauwerke: eigener Name (umbenannt oder aus einer Figur gespeichert); sonst gilt der Name aus der Datei */
+  name?: string;
+  /** Bauwerke aus Figuren: Teil je Feld und Herkunft. Ältere Fassungen der Seite übergehen beides. */
+  parts?: { names: string[]; data: Uint8Array };
+  origin?: { figure: string; name: string };
 }
 
 const DB = 'wuerfelwerk', STORE = 'dateien';

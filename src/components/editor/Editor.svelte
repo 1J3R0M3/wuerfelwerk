@@ -62,8 +62,8 @@
 
   /* ---------- Rechte Leiste ---------- */
   const TABS = $derived<[EditorTab, string][]>(blocksOnly ? [['blocks', 'Blöcke']]
-    : [['parts', 'Teile'], ['blocks', 'Blöcke'], ['figure', 'Figur'], ['source', 'Quelltext']]);
-  const tab = $derived(blocksOnly ? 'blocks' : editor.tab);
+    : [['parts', 'Teile'], ['figure', 'Figur'], ['source', 'Quelltext']]);
+  const tab = $derived(blocksOnly ? 'blocks' : editor.tab === 'blocks' ? 'parts' : editor.tab);
   let confirmDiscard = $state(false);
 
   // Platz, den die schwebenden Leisten verdecken: die Figur wird im freien Bereich eingepasst

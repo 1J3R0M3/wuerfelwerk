@@ -114,6 +114,20 @@ einfach auf die Seite ziehen, sie landet dann im passenden Reiter. Während des 
 passiert. Geladene Dateien bleiben im Browser gespeichert
 (IndexedDB, bis 500 MB je Modell). Details: [docs/IMPORT.md](docs/IMPORT.md).
 
+## Ablauf: Figuren → Bauwerke → Bauen
+
+- **Figuren** bestehen aus Formen (mitgelieferte Tiere, eigene Vorlagen) oder Dreiecken (3D-Modelle) und lassen sich
+  in jeder Größe in Blöcke umrechnen. Jede Figur merkt sich ihre Einstellungen (Form, Fell, Augen, Blockart).
+  **„Als Bauwerk speichern“** hält sie in diesen Einstellungen als festes Bauwerk fest.
+- **Bauwerke** bestehen aus festen Blöcken: aus Figuren gespeichert, Block für Block gebaut oder als `.schem`,
+  `.litematic`, `.nbt` oder `.vox` geladen. Man kann sie klonen, umbenennen und im Editor blockweise ändern.
+- **Bauen** gilt für das gewählte Bauwerk: Drehung, Grundfläche, Hohlbau, Materialien und Koordinaten im Spiel.
+  Bauwerke aus Figuren kennen ihre Teile (Kopf, Augen, Flecken …): Materialien lassen sich dann „nach Teilen“ oder
+  „nach Blockart“ tauschen.
+
+Daten aus der Zeit vor dieser Aufteilung werden beim ersten Start übernommen: Figuren, die man von Hand geändert oder
+schon teilweise gebaut hatte, werden Bauwerke mit diesen Änderungen und Haken. Die alten Speicherschlüssel bleiben stehen.
+
 ## Unterseiten
 
 Die Seite hat zwei Unterseiten, oben rechts umschaltbar: **Bauplan** (`#/`, die Standardansicht mit Vorschau,
@@ -131,7 +145,7 @@ Voxel-Editoren wie MagicaVoxel und Goxel an (nur die Ideen, kein Code). Derselbe
 - **Eigene Bauwerke** von Grund auf (Knopf „Neues Bauwerk“ im Reiter „Bauwerke“): eine leere Fläche, auf die man Block
   für Block baut. Name und Blöcke werden sofort gespeichert.
 
-- **Blöcke nachbessern** bei Tieren, importierten Bauwerken und 3D-Modellen: einzelne Blöcke setzen (`S`), übermalen
+- **Blöcke nachbessern** bei Bauwerken (auch bei denen, die aus Figuren gespeichert wurden): einzelne Blöcke setzen (`S`), übermalen
   (`M`), entfernen (`E`) oder mit der Pipette aufnehmen (`I`, auch `Alt`+Klick). Ziehen mit „Setzen“ legt mehrere Blöcke
   in einer Ebene. Der Ebenen-Regler (`Bild↑`/`Bild↓`) blendet obere Ebenen aus, so kommt man auch ins Innere.
 - **Formen** für Setzen, Malen und Entfernen: Einzeln (`P`), Quader (`Q`: Grundfläche ziehen, loslassen, Höhe mit der
@@ -144,11 +158,9 @@ Voxel-Editoren wie MagicaVoxel und Goxel an (nur die Ideen, kein Code). Derselbe
 - **Eigene Figuren bauen** aus Kugeln, Klötzen, Röhren und Spitzen (Knöpfe „Neue Figur“ oder „Klonen und bearbeiten“
   im Reiter „Figuren“). Hier gibt es zusätzlich das Werkzeug „Wählen“ (`V`); neue Teile kommen aus dem Reiter „Teile“.
 
-`Strg+Z`/`Strg+Y` macht Formen und Blöcke gemeinsam rückgängig. Ebenenplan, Materialliste, Befehle und Export zeigen das
-Ergebnis. Die Block-Änderungen bleiben im Browser gespeichert und gehören zur Figur, nicht zum Bildausschnitt:
-Blickrichtung, Sockel, Hohlbau und Blockwahl lassen sie an ihrem Platz. Größe, Breite, Länge, Kopfgröße und Optionen
-formen die Figur neu; dafür gibt es jeweils eigene Änderungen, und die Seite bietet an, zu den Einstellungen mit
-Änderungen zurückzuwechseln.
+`Strg+Z`/`Strg+Y` macht Formen bzw. Blöcke rückgängig. Ebenenplan, Materialliste, Befehle und Export zeigen das
+Ergebnis. Die Block-Änderungen bleiben im Browser gespeichert und gehören zum Bauwerk: Blickrichtung, Sockel, Hohlbau
+und Materialien lassen sie an ihrem Platz. Figuren selbst ändert man nur über ihre Formen.
 
 ## Export
 
