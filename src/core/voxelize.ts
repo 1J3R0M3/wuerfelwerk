@@ -12,6 +12,8 @@ interface Voxel { zone: Zone; t?: number; x: number; y: number; z: number; i: nu
 export interface BuildOptions {
   /** schwebende Teile mit dem Rest der Figur verbinden (Standard: an) */
   connect?: boolean;
+  /** zu jedem Block den Teil der Figur liefern (BuildResult.parts), z. B. zum Speichern als Bauwerk */
+  parts?: boolean;
 }
 
 /** Deutsche Namen der bekannten Zonen. Unbekannte Zonen heißen „Fell“, wenn die Vorlage nichts anderes sagt. */
@@ -110,7 +112,8 @@ function connectFloating(V: Map<string, Voxel>, key: (i: number, j: number, k: n
   }
 }
 
-type Cell = [i: number, j: number, k: number, id: string];
+/** Block der Figur; label ist der Teil (Körperteil, Farbe des 3D-Modells), für den Sockel fehlt er */
+type Cell = [i: number, j: number, k: number, id: string, label?: string];
 type Roles = Record<string, { n: number; ids: Record<string, number> }>;
 /** Blöcke der Figur (ohne Sockel) in Modellkoordinaten und welche Körperteile welche Blöcke nutzen */
 interface Figure { cells: Cell[]; roles: Roles; minI: number; maxI: number; minK: number; maxK: number; maxJ: number }
@@ -132,7 +135,7 @@ function bounds(cells: Cell[]) {
 /** Baut ein Tier aus einer Vorlage oder ein importiertes Bauwerk, mit Sockel, Hohlbau und Drehung */
 export function buildStatue(A: Subject, st: BuildSettings, opts: BuildOptions = {}): BuildResult {
   const fig = A.kind === 'structure' ? structureFigure(A, st) : A.kind === 'mesh' ? meshFigure(A, st) : animalFigure(A, st, opts);
-  return finish(fig, st);
+  return finish(fig, st, !!opts.parts);
 }
 
 /** 3D-Modell: in der gewählten Höhe in Blöcke umrechnen, alles aus einem Block */
@@ -152,13 +155,20 @@ function meshFigure(M: MeshDef, st: BuildSettings): Figure {
     const g = v.group ? v.group[p] - 1 : 0, name = M.groups[g].name, r = roles[name] || (roles[name] = { n: 0, ids: {} });
     r.n++;
     r.ids[base[g]] = (r.ids[base[g]] || 0) + 1;
-    cells.push([i, j - lowest, k, ids[g]]);
+    cells.push([i, j - lowest, k, ids[g], name]);
   }
   return { cells, roles, ...bounds(cells) };
 }
 
-/** Importiertes Bauwerk: feste Blöcke, „Materialien“ je Blockart */
+/** Name für Blöcke eines Bauwerks aus einer Figur, die keinem Teil gehören (von Hand ergänzt oder übermalt) */
+export const NO_PART = 'Von Hand gebaut';
+
+/**
+ * Importiertes Bauwerk: feste Blöcke, „Materialien“ je Blockart.
+ * Stammt es aus einer Figur und ist „nach Teilen“ gewählt, gilt der Tausch je Teil (Kopf, Körper …) statt je Blockart.
+ */
 function structureFigure(S: StructureDef, st: BuildSettings): Figure {
+  if (st.swapBy === 'part' && S.parts && S.parts.data.length === S.W * S.H * S.D) return structureByPart(S, st);
   const { W, H, D, data, palette } = S, cells: Cell[] = [], roles: Roles = {};
   // Name je Paletteneintrag; gleiche Namen für verschiedene Blöcke bekommen die ID dazu
   const byName = new Map<string, Set<string>>();
@@ -182,7 +192,23 @@ function structureFigure(S: StructureDef, st: BuildSettings): Figure {
     const label = labels[p], r = roles[label] || (roles[label] = { n: 0, ids: {} }), b = baseId(palette[p]);
     r.n++;
     r.ids[b] = (r.ids[b] || 0) + 1;
-    cells.push([x, y, z, ids[p]]);
+    cells.push([x, y, z, ids[p], S.parts ? partName(S.parts, (y * D + z) * W + x) : undefined]);
+  }
+  return { cells, roles, ...bounds(cells) };
+}
+
+const partName = (parts: NonNullable<StructureDef['parts']>, n: number) => parts.names[parts.data[n] - 1] ?? NO_PART;
+
+function structureByPart(S: StructureDef, st: BuildSettings): Figure {
+  const { W, H, D, data, palette } = S, parts = S.parts!, cells: Cell[] = [], roles: Roles = {};
+  for (let y = 0; y < H; y++) for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) {
+    const n = (y * D + z) * W + x, p = data[n];
+    if (!p) continue;
+    const label = partName(parts, n), r = roles[label] || (roles[label] = { n: 0, ids: {} }), b = baseId(palette[p]);
+    r.n++;
+    r.ids[b] = (r.ids[b] || 0) + 1;
+    const swap = st.partSwaps[label];
+    cells.push([x, y, z, isBlock(swap) ? swap : palette[p], label]);
   }
   return { cells, roles, ...bounds(cells) };
 }
@@ -286,12 +312,12 @@ function animalFigure(A: AnimalDef, st: BuildSettings, opts: BuildOptions): Figu
     r.ids[id] = (r.ids[id] || 0) + 1;
     const swap = st.swaps[label];
     if (isBlock(swap)) id = swap;
-    cells.push([v.i, v.j, v.k, id]);
+    cells.push([v.i, v.j, v.k, id, label]);
   }
   return { cells, roles, ...bounds(cells) };
 }
 
-function finish(fig: Figure, st: BuildSettings): BuildResult {
+function finish(fig: Figure, st: BuildSettings, withParts = false): BuildResult {
   const { roles, minI, maxI, minK, maxK, maxJ } = fig;
   let cells = fig.cells;
   const key = (i: number, j: number, k: number) => i + ',' + j + ',' + k;
@@ -363,7 +389,7 @@ function finish(fig: Figure, st: BuildSettings): BuildResult {
   // Drehen: Modell schaut nach Norden (-z); Minecraft: +x = Osten, +z = Süden
   const rot = ROT[st.facing], quarter = QUARTERS[st.facing];
   let mx = 1e9, my = 1e9, mz = 1e9, Mx = -1e9, My = -1e9, Mz = -1e9;
-  const out = cells.map(([i, j, k, id]) => {
+  const out = cells.map(([i, j, k, id, label]) => {
     const [x, z] = rot(i, k);
     if (x < mx) mx = x;
     if (x > Mx) Mx = x;
@@ -371,7 +397,7 @@ function finish(fig: Figure, st: BuildSettings): BuildResult {
     if (j > My) My = j;
     if (z < mz) mz = z;
     if (z > Mz) Mz = z;
-    return [x, j, z, rotateState(id, quarter)] as const;
+    return [x, j, z, rotateState(id, quarter), label] as const;
   });
   if (!out.length) mx = my = mz = Mx = My = Mz = 0;
   const W = Mx - mx + 1, H = My - my + 1, D = Mz - mz + 1;
@@ -386,5 +412,17 @@ function finish(fig: Figure, st: BuildSettings): BuildResult {
   const roleList = Object.entries(roles).sort((a, b) => b[1].n - a[1].n)
     .map(([label, r]) => [label, Object.entries(r.ids).sort((a, b) => b[1] - a[1])[0][0]] as [string, string]);
   const [ox, oz] = rot(0, 0);
-  return { W, H, D, grid, pal, counts, total: out.length, statueH, statueW, statueL, pedH, ped, roles: roleList, origin: [ox - mx, 0 - my, oz - mz] };
+  let parts: BuildResult['parts'];
+  if (withParts) {
+    // Teil je Feld, 0 = keiner (Sockel, leer)
+    const names: string[] = [], idx = new Map<string, number>(), data = new Uint8Array(W * H * D);
+    for (const [x0, y0, z0, , label] of out) {
+      if (!label) continue;
+      let n = idx.get(label);
+      if (n === undefined) { if (names.length >= 255) continue; idx.set(label, n = names.length + 1); names.push(label); }
+      data[((y0 - my) * D + z0 - mz) * W + x0 - mx] = n;
+    }
+    parts = { names, data };
+  }
+  return { W, H, D, grid, pal, counts, total: out.length, statueH, statueW, statueL, pedH, ped, roles: roleList, origin: [ox - mx, 0 - my, oz - mz], ...(parts ? { parts } : {}) };
 }

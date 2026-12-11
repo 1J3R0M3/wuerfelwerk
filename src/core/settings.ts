@@ -5,6 +5,7 @@ import { EYES } from './eyes';
 import { meshOptions } from './mesh';
 import { MAX_SCALE } from './template/validate';
 import type { AnimalDefaults, AnimalMemory, BuildSettings, OptionDef, Settings, Subject } from './types';
+import type { FigureDef } from './types';
 
 /** Was gerade verfügbar ist: mitgelieferte und geladene Tiere, importierte Bauwerke */
 export type Registry = Record<string, Subject>;
@@ -61,7 +62,7 @@ export function defaultSettings(def: Subject): Settings {
     animal: def.id, opts: { ...d.opts }, coat: d.coat, eyes: d.eyes,
     scale: 1.2, meshH: 24, width: 1, length: 1, family: 'concrete', head: 1.0, facing: 'N', hollow: false,
     pedestal: true, pedShape: 'rect', pedSize: 'auto', pedMargin: 1, pedW: 20, pedD: 20, pedX: 0, pedZ: 0, pedH: 1, pedMat: 'stone_bricks',
-    seed: 7, slash: true, cut: false, world: true, per: {}, swaps: {},
+    seed: 7, slash: true, cut: false, world: true, per: {}, swaps: {}, swapBy: 'block', partSwaps: {},
   };
 }
 
@@ -117,6 +118,8 @@ export function sanitize(raw: unknown, reg: Registry, fallback = 'cat'): Setting
   if (typeof raw.seed === 'number' && Number.isInteger(raw.seed)) s.seed = raw.seed;
   if (isBlock(raw.pedMat)) s.pedMat = raw.pedMat;
   s.swaps = cleanSwaps(raw.swaps);
+  s.partSwaps = cleanSwaps(raw.partSwaps);
+  if (raw.swapBy === 'part') s.swapBy = 'part';
   if (isObj(raw.per)) for (const [a, m] of Object.entries(raw.per)) {
     if (!Object.hasOwn(reg, a) || !isObj(m)) continue;
     const mem: AnimalMemory = {
@@ -124,6 +127,8 @@ export function sanitize(raw: unknown, reg: Registry, fallback = 'cat'): Setting
       coat: typeof m.coat === 'string' ? m.coat : '',
       eyes: (COLORS as readonly unknown[]).includes(m.eyes) ? m.eyes as ColorName : subjectDefaults(reg[a]).eyes,
       swaps: cleanSwaps(m.swaps),
+      swapBy: m.swapBy === 'part' ? 'part' : 'block',
+      partSwaps: cleanSwaps(m.partSwaps),
     };
     s.per[a] = validAnimalState(mem, reg[a]);
   }
@@ -146,12 +151,13 @@ export function saveSettings(s: Settings) {
 /** Wechselt das Tier. Das bisherige Tier merkt sich Optionen, Fell, Augen und eigene Blöcke. */
 export function switchAnimal(s: Settings, a: string, reg: Registry) {
   if (a === s.animal || !Object.hasOwn(reg, a)) return;
-  s.per[s.animal] = { opts: { ...s.opts }, coat: s.coat, eyes: s.eyes, swaps: s.swaps };
+  if (s.animal) s.per[s.animal] = { opts: { ...s.opts }, coat: s.coat, eyes: s.eyes, swaps: s.swaps, swapBy: s.swapBy, partSwaps: s.partSwaps };
   s.animal = a;
   const def = reg[a], mem = s.per[a], d = subjectDefaults(def);
   // Bauwerke und 3D-Modelle haben kein Fell und keine Augen: die bisherigen Werte bleiben einfach stehen
   const base = def.kind === 'animal' ? { opts: { ...d.opts }, coat: d.coat, eyes: d.eyes } : { opts: { ...d.opts } };
-  Object.assign(s, base, { swaps: {} }, mem ? (def.kind === 'animal' ? { ...mem, opts: { ...mem.opts } } : { opts: { ...mem.opts }, swaps: mem.swaps }) : {});
+  Object.assign(s, base, { swaps: {}, swapBy: 'block', partSwaps: {} }, mem ? (def.kind === 'animal' ? { ...mem, opts: { ...mem.opts } }
+    : { opts: { ...mem.opts }, swaps: mem.swaps, swapBy: mem.swapBy ?? 'block', partSwaps: mem.partSwaps ?? {} }) : {});
   validAnimalState(s, def);
 }
 
@@ -161,8 +167,45 @@ export function buildInput(s: Settings): BuildSettings {
     animal: s.animal, opts: { ...s.opts }, coat: s.coat, eyes: s.eyes, scale: s.scale, meshH: s.meshH, width: s.width, length: s.length, family: s.family, head: s.head,
     facing: s.facing, hollow: s.hollow, pedestal: s.pedestal, pedShape: s.pedShape, pedSize: s.pedSize,
     pedMargin: s.pedMargin, pedW: s.pedW, pedD: s.pedD, pedX: s.pedX, pedZ: s.pedZ, pedH: s.pedH, pedMat: s.pedMat, seed: s.seed, swaps: { ...s.swaps },
+    swapBy: s.swapBy, partSwaps: { ...s.partSwaps },
   };
 }
 
 /** Neuer Startwert für die Flecken */
 export const nextSeed = (seed: number) => (seed * 7 + 13) % 9973;
+
+/* ---------- Figuren: Einstellungen je Figur („Preset“) ---------- */
+
+/** Was eine Figur sich merkt: Form (Optionen, Maße) und Muster. Drehung, Sockel und Tausch gehören zum Bauen. */
+export type FigurePreset = Pick<Settings, 'opts' | 'coat' | 'eyes' | 'family' | 'seed' | 'scale' | 'width' | 'length' | 'head' | 'meshH'>;
+
+export const PRESET_KEYS = ['opts', 'coat', 'eyes', 'family', 'seed', 'scale', 'width', 'length', 'head', 'meshH'] as const;
+
+const pickPreset = (s: FigurePreset): FigurePreset =>
+  ({ opts: { ...s.opts }, coat: s.coat, eyes: s.eyes, family: s.family, seed: s.seed, scale: s.scale, width: s.width, length: s.length, head: s.head, meshH: s.meshH });
+
+export const defaultPreset = (def: FigureDef): FigurePreset => pickPreset(defaultSettings(def));
+
+/** Macht aus beliebigen gespeicherten Werten ein gültiges Preset für diese Figur */
+export function sanitizePreset(raw: unknown, def: FigureDef): FigurePreset {
+  const s = sanitize(isObj(raw) ? { ...raw, animal: def.id } : null, { [def.id]: def }, def.id);
+  return pickPreset(s);
+}
+
+/** Einstellungen zum Bauen der Figur allein: nach Norden, ohne Sockel, massiv, ohne Tausch */
+export function figureInput(def: FigureDef, p: FigurePreset): BuildSettings {
+  return { ...buildInput(defaultSettings(def)), ...pickPreset(p), animal: def.id, facing: 'N', pedestal: false, hollow: false, swaps: {}, swapBy: 'block', partSwaps: {} };
+}
+
+/* ---------- Bauen: gewähltes Bauwerk und wie es gebaut wird ---------- */
+
+/** Einstellungen fürs Bauen; animal ist das gewählte Bauwerk oder leer */
+export function sanitizeBuild(raw: unknown, reg: Registry): Settings {
+  const structures = Object.fromEntries(Object.entries(reg).filter(([, d]) => d.kind === 'structure'));
+  const id = isObj(raw) && typeof raw.animal === 'string' && Object.hasOwn(structures, raw.animal) ? raw.animal : '';
+  const s = sanitize(isObj(raw) ? { ...raw, animal: id || 'cat' } : null, reg, 'cat');
+  // Erinnerungen nur für Bauwerke
+  for (const k of Object.keys(s.per)) if (!Object.hasOwn(structures, k)) delete s.per[k];
+  if (!id) s.animal = '';
+  return s;
+}
