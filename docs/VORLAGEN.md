@@ -102,7 +102,7 @@ Erlaubt sind `|x| ≤ 16`, `y ≤ 32` und `|z| ≤ 24`.
 | `parts` | Körperteile aus Grundformen |
 | `eyes`, `nose` | Augen und Nase, die auf die Vorderseite gemalt werden |
 | `coats` | Fellvarianten |
-| `zoneLabels` | eigene Namen für Zonen in „Blöcke selbst wählen“ |
+| `zoneLabels` | eigene Namen für Zonen unter „Materialien“ im Reiter „Bauen“ |
 
 ## Formeln
 

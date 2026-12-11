@@ -10,7 +10,7 @@ export { MESH_LIMITS, voxelizeMesh } from './voxelize';
 
 export const MESH_FORMAT_LABEL = { stl: 'STL', obj: 'OBJ', '3mf': '3MF', zip: 'ZIP' } as const;
 
-/** Name der einzigen Blockart in „Blöcke selbst wählen“ */
+/** Name der einzigen Blockart in „Materialien“ */
 export const MESH_ROLE = 'Figur';
 /** Standardblock: hell genug, dass die Form in der Vorschau gut zu sehen ist, und sieht nach Statue aus */
 export const MESH_BLOCK = 'smooth_stone';
@@ -29,7 +29,7 @@ export function meshGroupBlock(g: MeshGroup, family: Family): string {
   return best;
 }
 
-/** Knöpfe im Reiter „Figur“. Sie verhalten sich wie die Optionen einer Tiervorlage und werden je Modell gemerkt. */
+/** Knöpfe im Reiter „Figuren“ (unter „Erweitert“). Sie verhalten sich wie die Optionen einer Tiervorlage und werden je Modell gemerkt. */
 export const meshOptions = (def: Pick<MeshDef, 'up'>): OptionDef[] => [
   {
     key: 'up', label: 'Oben ist', default: def.up,

@@ -8,7 +8,7 @@ export type MeshFormat = 'stl' | 'obj' | '3mf' | 'zip';
 /** Welche Achse der Datei nach oben zeigt */
 export type MeshUp = 'z' | 'y' | 'x';
 
-/** Teil oder Farbe eines Modells; jedes bekommt in „Blöcke selbst wählen“ einen eigenen Block */
+/** Teil oder Farbe eines Modells; jedes bekommt in „Materialien“ einen eigenen Block */
 export interface MeshGroup {
   name: string;
   /** Farbe aus der Datei (3MF), sRGB */

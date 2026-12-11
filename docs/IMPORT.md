@@ -23,8 +23,10 @@ Nicht übernommen werden Inhalte von Kisten und Schildern sowie Tiere und andere
 
 ## Was man einstellen kann
 
+Bauwerke wählt und lädt man im Reiter „Bauwerke“, eingestellt werden sie im Reiter „Bauen“:
+
 - **Drehung** in 90°-Schritten. Treppen, Türen, Zäune, Schienen, Schilder und Stämme drehen sich mit.
-- **Blöcke selbst wählen:** jede Blockart lässt sich durch einen Block aus dem Katalog ersetzen.
+- **Materialien:** jede Blockart lässt sich durch einen Block aus dem Katalog ersetzen.
 - **Innen hohl bauen** und **Grundfläche (Sockel)** wie bei den Tieren.
 
 ## Grenzen
@@ -39,8 +41,9 @@ Nicht übernommen werden Inhalte von Kisten und Schildern sowie Tiere und andere
 
 Figuren aus dem 3D-Druck (MakerWorld, Printables, Thingiverse, …) oder aus Blender werden in Blöcke umgerechnet.
 Nach dem Laden öffnet sich das Modell gleich im Editor, wo man einzelne Blöcke nachbessern kann. Anders als
-Bauwerke haben sie keine feste Größe: die **Höhe in Blöcken** (4 bis 128) stellt man im Reiter „Figur“ ein, dazu
-Breite, Länge und Drehung.
+Bauwerke haben sie keine feste Größe. Sie gehören deshalb zu den Figuren: man lädt sie im Reiter „Figuren“ über die
+Kachel „+“ und stellt dort die **Höhe in Blöcken** (4 bis 128), Breite und Länge ein; „Oben ist“ und „Dünne Teile“
+stehen dort unter „Erweitert“. Die Drehung gehört zum Reiter „Bauen“.
 
 | Format | Hinweise |
 | --- | --- |
@@ -56,8 +59,8 @@ Dateien bis 500 MB und 4 Millionen Dreiecke. ZIP-Archive mit Passwort lassen sic
 - **Dünne Teile:** „Erhalten“ baut auch Teile, die dünner als ein Block sind (Schwänze, Ohren, Schwerter). Die Figur
   wird dafür etwas fülliger. „Weglassen“ hält sich genauer an die Form.
 - **Blöcke:** STL hat keine Farben, die Figur besteht dann aus Glattem Stein. Bei `.3mf` bekommt jede Farbe den
-  ähnlichsten Block aus Beton, Wolle oder Keramik (umschaltbar), höchstens 24 Farben oder Teile. Unter
-  „Blöcke selbst wählen“ lässt sich jede Farbe bzw. jedes Teil durch einen anderen Block ersetzen.
+  ähnlichsten Block aus Beton, Wolle oder Keramik (umschaltbar unter „Muster“), höchstens 24 Farben oder Teile. Unter
+  „Materialien“ im Reiter „Bauen“ lässt sich jede Farbe bzw. jedes Teil durch einen anderen Block ersetzen.
 - **Löcher im Modell** sind kein Problem: Das Tool füllt eingeschlossene Bereiche trotzdem. Mehrere Körper, die sich
   überlappen, werden zusammengefügt. Echte Hohlräume (z. B. das Innere einer Vase) bleiben hohl, wenn das Modell
   geschlossen ist.

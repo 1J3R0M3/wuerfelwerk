@@ -89,7 +89,7 @@ main{display:flex;flex-direction:column;gap:16px;min-width:0}
 @media (max-width:880px){.panel{position:static;max-height:none}}
 form{display:flex;flex-direction:column;gap:16px;margin:0}
 
-/* Reiter Figur / Aussehen / Bauen / Dateien, darunter die aktuelle Auswahl in einer Zeile */
+/* Reiter Figuren / Bauwerke / Bauen, darunter die aktuelle Auswahl in einer Zeile */
 .tabs{display:flex;gap:2px;margin:-16px -16px 0;padding:8px 10px 0;border-bottom:1px solid var(--line);background:var(--surface);position:sticky;top:-16px;z-index:1;border-radius:var(--r) var(--r) 0 0}
 .tabs button{flex:1 1 auto;font:inherit;font-size:13.5px;padding:8px 6px 9px;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;background:none;color:var(--muted);cursor:pointer;white-space:nowrap;display:flex;align-items:center;justify-content:center;gap:5px}
 .tabs button:hover{color:var(--ink)}
@@ -150,12 +150,12 @@ select{font:inherit;font-size:14px;padding:6px 8px;border:1px solid var(--line);
 @media (prefers-reduced-motion:reduce){.busy{animation-duration:0s}}
 .card-f{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;font-size:13px}
 .checks{display:flex;flex-direction:column;gap:6px}
-.swaps summary{display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer;list-style:none;padding:8px 10px;border:1px solid var(--line);border-radius:4px}
-.swaps summary::-webkit-details-marker{display:none}
-.swaps summary::after{content:"▾";color:var(--muted);font-size:12px}
-.swaps[open] summary::after{content:"▴"}
-.swaps summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.swaps[open]{gap:10px}
+.swaps summary,.fold summary{display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer;list-style:none;padding:8px 10px;border:1px solid var(--line);border-radius:4px}
+.swaps summary::-webkit-details-marker,.fold summary::-webkit-details-marker{display:none}
+.swaps summary::after,.fold summary::after{content:"▾";color:var(--muted);font-size:12px}
+.swaps[open] summary::after,.fold[open] summary::after{content:"▴"}
+.swaps summary:focus-visible,.fold summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.swaps[open],.fold[open]{gap:10px}
 .count{font-family:var(--f-mono);font-size:11.5px;color:var(--accent);margin-left:auto}
 .swap-list{display:flex;flex-direction:column;gap:10px}
 .swap{display:flex;flex-direction:column;gap:4px}
@@ -506,7 +506,7 @@ body{margin:0}
   .ed-banner{top:58px}
 }
 
-/* Startknöpfe im Reiter „Figur“ */
+/* Startknöpfe im Reiter „Bauwerke“ */
 .start-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px}
 .start-card{display:flex;align-items:center;gap:10px;text-align:left;font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:10px;cursor:pointer;box-shadow:inset 0 -2px 0 var(--edge)}
 .start-card:hover{border-color:var(--accent)}

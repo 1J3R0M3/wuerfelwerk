@@ -108,9 +108,10 @@ legacy/          alte Einzeldatei, dient als Referenz für den Vergleichstest
 Fertige Bauwerke aus WorldEdit (`.schem`), Litematica (`.litematic`), Strukturblöcken (`.nbt`) und MagicaVoxel (`.vox`)
 lassen sich laden, drehen und mit eigenen Blöcken versehen. 3D-Modelle (`.stl` und `.3mf` aus dem 3D-Druck, `.obj`,
 ZIP-Archive wie die Downloads von MakerWorld) werden in einer wählbaren Höhe in Blöcke umgerechnet, mehrfarbige
-`.3mf`-Dateien mit den passenden Farben. Dafür gibt es oben im Reiter „Figur“ den Knopf **„3D-Modell laden“**; das
-Modell öffnet sich danach gleich im Editor. Alle anderen Dateien lädt man im Reiter „Dateien“ oder zieht sie auf die
-Seite. Während des Ladens zeigt eine Anzeige, was gerade passiert. Geladene Dateien bleiben im Browser gespeichert
+`.3mf`-Dateien mit den passenden Farben. 3D-Modelle und Vorlagen lädt man im Reiter „Figuren“ über die Kachel **„+“**;
+ein Modell öffnet sich danach gleich im Editor. Bauwerke lädt man im Reiter „Bauwerke“. Jede Datei lässt sich auch
+einfach auf die Seite ziehen, sie landet dann im passenden Reiter. Während des Ladens zeigt eine Anzeige, was gerade
+passiert. Geladene Dateien bleiben im Browser gespeichert
 (IndexedDB, bis 500 MB je Modell). Details: [docs/IMPORT.md](docs/IMPORT.md).
 
 ## Unterseiten
@@ -127,7 +128,7 @@ Der Knopf **„Bearbeiten“** in der Modell-Karte öffnet den Editor im Vollbil
 links die Werkzeuge, rechts eine Leiste mit Reitern, unten Ansicht und Ebenen. Die Bedienung lehnt sich an
 Voxel-Editoren wie MagicaVoxel und Goxel an (nur die Ideen, kein Code). Derselbe Editor dient für drei Dinge:
 
-- **Eigene Bauwerke** von Grund auf (Knopf „Neues Bauwerk“ im Reiter „Figur“): eine leere Fläche, auf die man Block
+- **Eigene Bauwerke** von Grund auf (Knopf „Neues Bauwerk“ im Reiter „Bauwerke“): eine leere Fläche, auf die man Block
   für Block baut. Name und Blöcke werden sofort gespeichert.
 
 - **Blöcke nachbessern** bei Tieren, importierten Bauwerken und 3D-Modellen: einzelne Blöcke setzen (`S`), übermalen
@@ -140,8 +141,8 @@ Voxel-Editoren wie MagicaVoxel und Goxel an (nur die Ideen, kein Code). Derselbe
   Pinselblock hinein, in der Blockauswahl geht das per Rechtsklick, mit dem Stern oder indem man die Kachel nach links
   in die Palette zieht („alle in die Palette“ übernimmt die Blöcke der Figur). Ziehen ordnet um, Rechtsklick entfernt,
   `,` und `.` blättern durch. Die Palette bleibt im Browser gespeichert und gilt für alle Figuren.
-- **Eigene Figuren bauen** aus Kugeln, Klötzen, Röhren und Spitzen (Knöpfe „Eigene Figur bauen“ oder „Als Vorlage
-  nehmen“ im Reiter „Figur“). Hier gibt es zusätzlich das Werkzeug „Wählen“ (`V`); neue Teile kommen aus dem Reiter „Teile“.
+- **Eigene Figuren bauen** aus Kugeln, Klötzen, Röhren und Spitzen (Knöpfe „Neue Figur“ oder „Klonen und bearbeiten“
+  im Reiter „Figuren“). Hier gibt es zusätzlich das Werkzeug „Wählen“ (`V`); neue Teile kommen aus dem Reiter „Teile“.
 
 `Strg+Z`/`Strg+Y` macht Formen und Blöcke gemeinsam rückgängig. Ebenenplan, Materialliste, Befehle und Export zeigen das
 Ergebnis. Die Block-Änderungen bleiben im Browser gespeichert und gehören zur Figur, nicht zum Bildausschnitt:
@@ -166,11 +167,11 @@ Neuere Minecraft-Versionen rechnen Blocknamen bei Bedarf selbst um.
 
 ## Eigene Tiere
 
-Eigene Figuren baut man direkt auf der Seite im **Editor** (Knopf „Eigene Figur bauen“ oder „Als Vorlage nehmen“):
+Eigene Figuren baut man direkt auf der Seite im **Editor** (Knopf „Neue Figur“ oder „Klonen und bearbeiten“):
 Formen in die 3D-Ansicht setzen, ziehen, an den Anfassern vergrößern, Farben und Varianten einstellen, dann „Übernehmen“.
 Wie das geht, steht in [docs/VORLAGEN.md](docs/VORLAGEN.md#editor).
 
-Jedes Tier ist eine JSON-Vorlage. Im Tool lädt man sie im Reiter „Dateien“ oder zieht die Datei auf die Seite.
+Jedes Tier ist eine JSON-Vorlage. Im Tool lädt man sie im Reiter „Figuren“ über „+“ oder zieht die Datei auf die Seite.
 Das Format ist in [docs/VORLAGEN.md](docs/VORLAGEN.md) beschrieben, ein Beispiel liegt in
 [beispiele/schwein.wuerfelwerk.json](beispiele/schwein.wuerfelwerk.json).
 Ein Tier fest mitliefern: JSON nach `src/templates/` legen und in `src/core/animals.ts` eintragen.
