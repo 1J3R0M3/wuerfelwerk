@@ -1,14 +1,13 @@
 <script lang="ts">
   import PixelIcon from './PixelIcon.svelte';
   import { onDestroy, onMount, untrack } from 'svelte';
-  import type { BuildResult } from '../core/types';
+  import type { BuildResult, Subject } from '../core/types';
   import { fitCanvas, readTheme } from '../render/canvas';
   import { DEFAULT_VIEW, clampPitch, drawIso, viewFrame } from '../render/iso';
   import { compassMarks } from '../render/compass';
   import type { Scene3D } from '../render/scene3d';
-  import { settings, subject, theme } from '../lib/state.svelte';
-  import { subjectOptions } from '../core/settings';
-  import { otherShapes, type BrushCtx } from '../lib/brush.svelte';
+  import { settings, theme } from '../lib/state.svelte';
+  import type { BrushCtx } from '../lib/brush.svelte';
   import { openFrom, openSubject } from '../lib/editor.svelte';
 
   /**
@@ -16,7 +15,8 @@
    * busy: der Worker rechnet gerade an einer neueren Fassung.
    * ctx: Änderungen von Hand (Editor) am angezeigten Raster, null ohne gültiges Ergebnis.
    */
-  let { R, ctx, layer, resetToken, busy = false }: { R: BuildResult; ctx: BrushCtx | null; layer: number; resetToken: number; busy?: boolean } = $props();
+  interface Props { R: BuildResult; def: Subject; ctx: BrushCtx | null; layer: number; resetToken: number; busy?: boolean; title?: string }
+  let { R, def, ctx, layer, resetToken, busy = false, title = 'Modell' }: Props = $props();
 
   let canvas: HTMLCanvasElement;
   let w = $state(0), h = $state(0);
@@ -69,32 +69,10 @@
   }
   const endDrag = () => { drag = null; };
 
-  /** Im Editor öffnen: Tiere mit Formen und Blöcken, Bauwerke und 3D-Modelle zum Nachbessern der Blöcke */
+  /** Im Editor öffnen: eigene Figuren mit ihren Formen, mitgelieferte als Kopie, Bauwerke zum Setzen einzelner Blöcke */
   function edit() {
-    const d = subject();
-    if (d.kind === 'animal' && !d.builtin) openFrom(d);
-    else openSubject(d.id);
-  }
-
-  /* Änderungen gibt es nur bei anderen Einstellungen: sagen, bei welchen, und dorthin wechseln lassen */
-  const others = $derived(ctx && !Object.keys(ctx.edits).length ? otherShapes(ctx).sort((a, b) => b.n - a.n) : []);
-  const otherText = $derived.by(() => {
-    const o = others[0]?.at, cur = ctx?.at;
-    if (!o || !cur) return '';
-    const NAMES = { scale: 'Größe', head: 'Kopf', meshH: 'Höhe', width: 'Breite', length: 'Länge' } as const;
-    const diff: string[] = (Object.keys(NAMES) as (keyof typeof NAMES)[]).filter(k => o[k] !== undefined && o[k] !== cur[k]).map(k => NAMES[k]);
-    for (const opt of subjectOptions(subject())) {
-      const v = o.opts?.[opt.key];
-      if (v !== undefined && v !== cur.opts?.[opt.key]) diff.push(`${opt.label}: ${opt.choices.find(c => c[0] === v)?.[1] ?? v}`);
-    }
-    return diff.join(', ');
-  });
-  function goOther() {
-    const at = others[0]?.at;
-    if (!at) return;
-    const { opts, ...rest } = at;
-    Object.assign(settings, rest);
-    if (opts) settings.opts = { ...opts };
+    if (def.kind === 'structure') openSubject(def.id);
+    else if (def.kind === 'animal') openFrom(def);
   }
   function key(e: KeyboardEvent) {
     const k = ({ ArrowLeft: [0.15, 0], ArrowRight: [-0.15, 0], ArrowUp: [0, -0.08], ArrowDown: [0, 0.08] } as Record<string, [number, number]>)[e.key];
@@ -107,14 +85,17 @@
 
 <article class="card model">
   <div class="card-h">
-    <h2><PixelIcon name="grass" />Modell</h2>
+    <h2><PixelIcon name="grass" />{title}</h2>
     <div class="tools">
       <button type="button" class="btn icon" title="90° nach links drehen" aria-label="90 Grad nach links drehen" onclick={() => (view.yaw += Math.PI / 2)}>⟲</button>
       <button type="button" class="btn icon" title="90° nach rechts drehen" aria-label="90 Grad nach rechts drehen" onclick={() => (view.yaw -= Math.PI / 2)}>⟳</button>
       <button type="button" class="btn icon" title="Verkleinern" aria-label="Verkleinern" onclick={() => (view.zoom = Math.max(0.5, view.zoom / 1.2))}>−</button>
       <button type="button" class="btn icon" title="Vergrößern" aria-label="Vergrößern" onclick={() => (view.zoom = Math.min(3, view.zoom * 1.2))}>+</button>
-      <button type="button" class="btn small edit-btn" onclick={edit}
-        title="Im Editor öffnen: Formen ändern und einzelne Blöcke setzen, übermalen oder entfernen">Bearbeiten</button>
+      {#if def.kind !== 'mesh'}
+        <button type="button" class="btn small edit-btn" onclick={edit}
+          title={def.kind === 'structure' ? 'Im Editor einzelne Blöcke setzen, übermalen oder entfernen'
+            : def.builtin ? 'Als eigene Kopie im Editor öffnen und die Formen ändern' : 'Formen im Editor ändern'}>Bearbeiten</button>
+      {/if}
     </div>
   </div>
   <div class="stage" class:sky={settings.world} bind:clientWidth={w} bind:clientHeight={h}
@@ -137,10 +118,7 @@
     </div>
     <span class="muted">Ziehen zum Drehen</span>
   </div>
-  {#if others.length}
-    <p class="brush-other">Von Hand geänderte Blöcke gibt es bei anderen Einstellungen{otherText ? ` (${otherText})` : ''}.
-      <button type="button" class="linkish" onclick={goOther}>Dorthin wechseln</button></p>
-  {/if}
+
 </article>
 
 <style>

@@ -204,7 +204,7 @@ describe('Einstellungen', () => {
     expect(s.opts).toEqual({ pose: 'graze', tail: 'side', horns: 'long', udder: 'yes', bell: 'none', base: 'flat' });
     expect(s.coat).toBe('angus');
     expect(s.scale).toBe(1.5);
-    expect(s.per.cat).toEqual({ opts: { pose: 'lie', tail: 'up', base: 'wide' }, coat: 'calico', eyes: 'yellow', swaps: { Fell: 'gold_block' } });
+    expect(s.per.cat).toEqual({ opts: { pose: 'lie', tail: 'up', base: 'wide' }, coat: 'calico', eyes: 'yellow', swaps: { Fell: 'gold_block' }, swapBy: 'block', partSwaps: {} });
   });
   it('Tierwechsel merkt sich die Auswahl je Tier', () => {
     const s = defaultSettings(cat);

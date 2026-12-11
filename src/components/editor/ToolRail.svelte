@@ -69,6 +69,8 @@
       <svg viewBox="0 0 20 20" aria-hidden="true"><path d={ICON.select} /></svg><span>Wählen</span>
     </button>
   {/if}
+  <!-- Block-Werkzeuge nur für Bauwerke; Figuren ändert man über ihre Formen -->
+  {#if blocksOnly}
   <div class="rail-lbl" class:first={blocksOnly}>Werkzeug</div>
   {#each BLOCK_TOOLS as [t, label, hint, key] (t)}
     <button type="button" class="rail-btn" class:on={brush.tool === t} aria-pressed={brush.tool === t}
@@ -110,5 +112,6 @@
       title={has ? 'Der Pinselblock ist schon in der Palette' : `${blockInfo(brush.block).de} in die Palette legen`}
       aria-label="Pinselblock in die Palette legen" onclick={() => addToPalette([brush.block])}>+</button>
   </div>
+  {/if}
 </nav>
 {#if picker}<BlockPicker {used} onclose={() => (picker = false)} />{/if}

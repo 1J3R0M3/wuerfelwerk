@@ -77,13 +77,22 @@ export interface AnimalDef {
   source: TemplateJSON;
 }
 
-/** Ein importiertes Bauwerk (.schem, .litematic, .nbt, .vox) mit festen Blöcken */
+/** Teil der Figur je Feld eines Rasters: Index in names plus 1, 0 = keiner */
+export interface PartMap { names: string[]; data: Uint8Array }
+
+/** Woraus ein Bauwerk entstand, wenn es aus einer Figur gespeichert wurde */
+export interface StructureOrigin { figure: string; name: string }
+
+/** Ein Bauwerk mit festen Blöcken: importiert (.schem, .litematic, .nbt, .vox), selbst gebaut oder aus einer Figur gespeichert */
 export interface StructureDef extends Imported {
   kind: 'structure';
   id: string;
   fileName: string;
   /** Originaldatei, damit der Import im Browser gespeichert werden kann */
   bytes: Uint8Array;
+  /** aus einer Figur: Teil je Feld (gleiche Lage wie data), für den Tausch „nach Teilen“ */
+  parts?: PartMap;
+  origin?: StructureOrigin;
 }
 
 /** Ein 3D-Modell aus Dreiecken (.stl, .obj, .3mf, ZIP), das in jeder Größe in Blöcke umgerechnet wird */
@@ -110,8 +119,17 @@ export interface MeshDef {
 /** Was gebaut wird: ein Tier aus einer Vorlage, ein importiertes Bauwerk oder ein 3D-Modell */
 export type Subject = AnimalDef | StructureDef | MeshDef;
 
+/** Figur: besteht aus Formen bzw. Dreiecken und lässt sich in jeder Größe in Blöcke umrechnen */
+export type FigureDef = AnimalDef | MeshDef;
+
 /** Was das Tier sich merkt, wenn man zu einem anderen wechselt */
-export interface AnimalMemory { opts: Record<string, string>; coat: string; eyes: ColorName; swaps: Record<string, string> }
+export interface AnimalMemory {
+  opts: Record<string, string>; coat: string; eyes: ColorName; swaps: Record<string, string>;
+  swapBy?: SwapBy; partSwaps?: Record<string, string>;
+}
+
+/** Materialien tauschen je Blockart oder, bei Bauwerken aus Figuren, je Teil */
+export type SwapBy = 'block' | 'part';
 
 export interface Settings {
   animal: string;
@@ -147,6 +165,10 @@ export interface Settings {
   per: Record<string, AnimalMemory>;
   /** Körperteil-Name → Block-ID */
   swaps: Record<string, string>;
+  /** Bauwerke aus Figuren: Tausch je Blockart oder je Teil */
+  swapBy: SwapBy;
+  /** Teil → Block-ID, gilt bei swapBy = 'part' */
+  partSwaps: Record<string, string>;
 }
 
 /** Nur die Einstellungen, die das Bauwerk selbst verändern */
@@ -176,4 +198,6 @@ export interface BuildResult {
   origin: [x: number, y: number, z: number];
   /** Körperteile: [Name, häufigster Standard-Block], nach Größe sortiert */
   roles: [label: string, defaultId: string][];
+  /** Teil je Feld, nur wenn beim Bauen verlangt (BuildOptions.parts) */
+  parts?: PartMap;
 }

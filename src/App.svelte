@@ -1,8 +1,13 @@
 <script lang="ts">
   import { onDestroy, onMount, untrack } from 'svelte';
-  import { buildInput, saveSettings } from './core/settings';
+  import { buildInput, defaultSettings, figureInput } from './core/settings';
+  import { BUILTIN } from './core/animals';
   import { Builder } from './lib/builder.svelte';
-  import { resetSettings, settings, subject } from './lib/state.svelte';
+  import { bauwerkDef, resetSettings, saveBuildSettings, settings } from './lib/state.svelte';
+  import { figure, figureDef, preset, resetPreset, saveFigures } from './lib/figures.svelte';
+  import { ui } from './lib/ui.svelte';
+  import { noteSeen, readNote } from './lib/migrate';
+  import { actions, saveFigureAsBauwerk } from './lib/actions.svelte';
   import SettingsPanel from './components/SettingsPanel.svelte';
   import Stats from './components/Stats.svelte';
   import ModelView from './components/ModelView.svelte';
@@ -23,21 +28,36 @@
   const DIR = { N: 'Norden', E: 'Osten', S: 'Süden', W: 'Westen' } as const;
   const TURN = { N: 'in Originalausrichtung', E: 'um 90° nach rechts gedreht', S: 'um 180° gedreht', W: 'um 90° nach links gedreht' } as const;
 
-  const def = $derived(subject());
-  // Nur Einstellungen, die das Bauwerk betreffen, lösen eine neue Berechnung aus. Sie läuft im Web Worker.
-  // Scheitert eine fremde Vorlage bei einer Einstellung, zeigen wir die Katze und eine Meldung.
+  /*
+   * Zwei Berechnungen, beide im Web Worker: die gewählte Figur allein (Reiter „Figuren“) und das gewählte Bauwerk
+   * mit Drehung, Sockel und Tausch (Reiter „Bauwerke“ und „Bauen“). Nur was das Raster ändert, rechnet neu.
+   * Scheitert eine fremde Vorlage bei einer Einstellung, zeigen wir die Katze und eine Meldung.
+   */
+  const fig = $derived(figureDef());
+  const figIn = $derived(figureInput(fig, preset()));
+  const figBuilder = new Builder(untrack(() => fig), untrack(() => figIn));
+  $effect(() => figBuilder.request(fig, figIn));
+
+  const bau = $derived(bauwerkDef());
   const input = $derived(buildInput(settings));
-  const builder = new Builder(untrack(() => def), untrack(() => input));
-  $effect(() => builder.request(def, input));
-  onDestroy(() => builder.destroy());
+  // ohne Bauwerk rechnet der zweite Worker nichts; sein erstes Ergebnis ist nur ein Platzhalter
+  const builder = new Builder(untrack(() => bau ?? BUILTIN.cat), untrack(() => bau ? input : buildInput(defaultSettings(BUILTIN.cat))));
+  $effect(() => { if (bau) builder.request(bau, input); });
+  onDestroy(() => { builder.destroy(); figBuilder.destroy(); });
   const built = $derived(builder.built);
+  const figBuilt = $derived(figBuilder.built);
+
+  /** Was die Hauptansicht zeigt: im Reiter „Figuren“ die Figur, sonst das Bauwerk (falls eins gewählt ist) */
+  const showFigure = $derived(ui.tab === 'figuren');
+  const def = $derived(showFigure ? fig : bau);
   // Von Hand im Editor geänderte Blöcke kommen auf das gebaute Raster, alles Weitere (Plan, Liste, Export) sieht das Ergebnis
   const ctx = $derived(brushCtx(built));
   const R = $derived(ctx?.R ?? built.R);
-  const compass = $derived(def.kind === 'animal' ? `N ↑ · ${def.name} schaut nach ${DIR[settings.facing]}` : `N ↑ · ${TURN[settings.facing]}`);
-  const title = $derived(def.kind === 'animal' ? def.title + 'statue' : def.name);
+  const compass = $derived(bau?.origin ? `N ↑ · ${bau.name} schaut nach ${DIR[settings.facing]}` : `N ↑ · ${TURN[settings.facing]}`);
+  const title = $derived(!def ? 'Würfelwerk' : def.kind === 'animal' ? def.title + 'statue' : def.name);
   // Kopf im Titel: Katze und Kuh haben ein eigenes Bild, alles andere bekommt Steinziegel
-  const head = $derived(def.id === 'cat' ? 'cat' : def.id === 'cow' ? 'cow' : 'bricks');
+  const headOf = (id: string | undefined) => id === 'cat' ? 'cat' : id === 'cow' ? 'cow' : 'bricks';
+  const head = $derived(headOf(def?.kind === 'structure' ? def.origin?.figure : def?.id));
 
   /*
    * Ebene im Bauplan: die zuletzt angesehene dieser Figur bzw. dieses Bauwerks, sonst die erste direkt über dem Sockel.
@@ -61,7 +81,13 @@
     untrack(() => rememberLayer(id, v));
   });
 
-  $effect(() => saveSettings($state.snapshot(settings)));
+  $effect(() => saveBuildSettings($state.snapshot(settings)));
+  $effect(() => saveFigures($state.snapshot(figure)));
+
+  /* Einmaliger Hinweis nach der Übernahme alter Daten */
+  const note = readNote();
+  let showNote = $state(!!note && !note.seen && note.made.length > 0);
+  function closeNote() { showNote = false; noteSeen(); }
 
   /* Unterseiten: Bauplan (#/) und Editor (#/editor). Der Editor wird erst beim ersten Öffnen geladen. */
   onMount(startRouting);
@@ -75,6 +101,7 @@
   });
 
   function reset() {
+    if (ui.tab === 'figuren') { resetPreset(); return; }
     resetSettings();
     resetToken++;
     layer = Math.min(R.H - 1, R.pedH);
@@ -113,40 +140,80 @@
   <header class="top">
     <div class="brand">
       <PixelIcon name={head} size={48} />
-      {#if def.kind === 'animal'}
+      {#if !def}
+        <h1>Würfelwerk <span>Bauen</span></h1>
+      {:else if def.kind === 'animal'}
         <h1>{def.title}<span>statue</span></h1>
+      {:else if def.kind === 'mesh'}
+        <h1>{def.name} <span>Figur</span></h1>
       {:else}
         <h1>{def.name} <span>Bauplan</span></h1>
       {/if}
-      <p>Bauvorlage für Minecraft, Ebene für Ebene von unten nach oben.</p>
+      <p>{showFigure ? 'Figur einstellen, dann als Bauwerk speichern und bauen.' : 'Bauvorlage für Minecraft, Ebene für Ebene von unten nach oben.'}</p>
     </div>
-    <Stats {R} />
+    {#if showFigure}<Stats R={figBuilt.R} />{:else if bau}<Stats {R} />{/if}
   </header>
 
-  {#if built.error}
-    <p class="banner" role="alert">„{def.name}“ lässt sich mit diesen Einstellungen nicht bauen: {built.error}</p>
+  {#if showNote && note}
+    <div class="banner note" role="status">
+      <p><b>Würfelwerk ist jetzt aufgeteilt in Figuren, Bauwerke und Bauen.</b>
+        Figuren, die du von Hand geändert oder schon teilweise gebaut hattest, sind jetzt Bauwerke mit deinen Änderungen und Haken:
+        {note.made.join(', ')}. Du findest sie im Reiter „Bauwerke“.</p>
+      <button type="button" class="btn small" onclick={closeNote}>Verstanden</button>
+    </div>
+  {/if}
+  {#if showFigure && figBuilt.error}
+    <p class="banner" role="alert">„{fig.name}“ lässt sich mit diesen Einstellungen nicht bauen: {figBuilt.error}</p>
+  {:else if !showFigure && bau && built.error}
+    <p class="banner" role="alert">„{bau.name}“ lässt sich mit diesen Einstellungen nicht bauen: {built.error}</p>
   {/if}
 
   <div class="app">
-    <SettingsPanel {R} {def} onreset={reset} />
+    <SettingsPanel {fig} figR={figBuilt.R} {bau} bauR={R} onreset={reset} />
 
     <main>
-      <!--
-        Zwei Spalten, die sich unabhängig füllen: links Modell, Materialliste, Export, rechts Ebenenplan und Befehle.
-        Ist der Ebenenplan höher als das Modell, rückt die Materialliste trotzdem direkt unter das Modell.
-        Schmal stehen alle Karten untereinander: Modell, Ebenenplan, Materialliste, Export, Befehle.
-      -->
-      <section class="board">
-        <div class="col">
-          <ModelView {R} {ctx} {layer} {resetToken} busy={builder.busy} />
-          <MaterialList {R} {title} />
-          <ExportCard {R} {def} {title} />
-        </div>
-        <div class="col">
-          <LayerPlan {R} bind:layer animal={def.name} {compass} />
-          <Commands {R} {title} />
-        </div>
-      </section>
+      {#if showFigure}
+        <section class="board single">
+          <div class="col">
+            <ModelView R={figBuilt.R} def={fig} ctx={null} layer={figBuilt.R.H - 1} {resetToken} busy={figBuilder.busy} title="Figur" />
+            <article class="card next">
+              <p class="note">Gefällt dir die Figur? Halte sie als Bauwerk fest: dann kannst du Grundfläche, Drehung und Materialien wählen
+                und bekommst Ebenenplan, Materialliste und Export.</p>
+              <button type="button" class="btn primary" onclick={saveFigureAsBauwerk} disabled={actions.busy}>
+                {actions.busy ? 'Wird gespeichert …' : 'Als Bauwerk speichern'}</button>
+            </article>
+          </div>
+        </section>
+      {:else if !bau}
+        <section class="board single">
+          <article class="card empty">
+            <h2><PixelIcon name="bricks" />Noch kein Bauwerk gewählt</h2>
+            <p class="note">Gebaut wird immer ein Bauwerk. Stell im Reiter „Figuren“ eine Figur ein und speichere sie als Bauwerk,
+              oder wähle bzw. lade im Reiter „Bauwerke“ ein fertiges.</p>
+            <div class="tpl-actions">
+              <button type="button" class="btn primary" onclick={() => (ui.tab = 'figuren')}>Zu den Figuren</button>
+              <button type="button" class="btn" onclick={() => (ui.tab = 'bauwerke')}>Zu den Bauwerken</button>
+            </div>
+          </article>
+        </section>
+      {:else}
+        <!--
+          Zwei Spalten, die sich unabhängig füllen: links Modell, Materialliste, Export, rechts Ebenenplan und Befehle.
+          Ist der Ebenenplan höher als das Modell, rückt die Materialliste trotzdem direkt unter das Modell.
+          Schmal stehen alle Karten untereinander: Modell, Ebenenplan, Materialliste, Export, Befehle.
+        -->
+        <section class="board">
+          <div class="col">
+            <ModelView {R} def={bau} {ctx} {layer} {resetToken} busy={builder.busy} />
+            <MaterialList {R} {title} />
+            <ExportCard {R} def={bau} {title} />
+          </div>
+          <div class="col">
+            <LayerPlan {R} bind:layer animal={bau.name} {compass} />
+            <Commands {R} {title} />
+          </div>
+        </section>
+      {/if}
     </main>
   </div>
 
@@ -160,4 +227,9 @@
 
 <style>
   .editor-loading { position: fixed; inset: 0; display: grid; place-items: center; margin: 0; color: var(--muted); }
+  .board.single { grid-template-columns: minmax(0, 1fr); }
+  .next, .empty { display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
+  .empty h2 { margin: 0; }
+  .note.banner, .banner.note { display: flex; gap: 12px; align-items: center; justify-content: space-between; }
+  .banner.note p { margin: 0; }
 </style>

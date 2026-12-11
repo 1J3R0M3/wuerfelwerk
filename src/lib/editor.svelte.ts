@@ -17,7 +17,9 @@ import { FORMAT, type TemplateJSON } from '../core/template/format';
 import { validateTemplate } from '../core/template/validate';
 import type { AnimalDef } from '../core/types';
 import { download } from './download';
-import { addFile, chooseAnimal, settings } from './state.svelte';
+import { addFile, chooseBauwerk, settings } from './state.svelte';
+import { chooseFigure } from './figures.svelte';
+import { ui } from './ui.svelte';
 import { library } from './templates.svelte';
 import { brush, redo as blockRedo, setTool, undo as blockUndo, type BrushCtx } from './brush.svelte';
 
@@ -154,8 +156,9 @@ export function resume() {
   persist();
 }
 
-/** Blöcke eines Bauwerks oder 3D-Modells bearbeiten; die Vorlage im Entwurf bleibt unberührt */
+/** Blöcke eines Bauwerks bearbeiten; die Vorlage im Entwurf bleibt unberührt. Figuren ändert man über ihre Formen. */
 export function openSubject(id: string, hello: 'model' | 'build' | null = null) {
+  if (library.all[id]?.kind !== 'structure') return;
   editor.subject = id;
   editor.layer = null;
   editor.hello = hello;
@@ -165,16 +168,16 @@ export function openSubject(id: string, hello: 'model' | 'build' | null = null) 
   editor.open = true;
 }
 
-/** Datei laden. 3D-Modelle öffnen danach gleich im Editor, um Höhe, Ausrichtung und Blöcke einzustellen. */
+/** Datei laden: Figuren erscheinen im Reiter „Figuren“, Bauwerke im Reiter „Bauwerke“ */
 export async function loadFile(file: File) {
-  const d = await addFile(file);
-  if (d?.kind === 'mesh') openSubject(d.id, 'model');
+  await addFile(file);
 }
 
 /** Neues, leeres Bauwerk anlegen und im Editor öffnen */
 export function newBuild() {
   const d = library.newBuild();
-  chooseAnimal(d.id);
+  chooseBauwerk(d.id);
+  ui.tab = 'bauwerke';
   // Eigene Bauwerke beginnen auf leerer Fläche: kein Sockel (lässt sich unter Einstellungen wieder einschalten)
   settings.pedestal = false;
   setTool('add');
@@ -371,7 +374,8 @@ export function save(): boolean {
   editor.editing = t.id;
   editor.dirty = false;
   resetOrder();
-  chooseAnimal(t.id);
+  chooseFigure(t.id);
+  ui.tab = 'figuren';
   editor.saveErrors = [];
   close();
   return true;

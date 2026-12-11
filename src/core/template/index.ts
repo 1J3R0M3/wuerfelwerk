@@ -25,7 +25,7 @@ export function loadTemplate(raw: unknown, builtin = false): LoadResult {
   const errors: string[] = [];
   const base = { animal: def.id, coat: def.defaults.coat, eyes: def.defaults.eyes, scale: 1.2, meshH: 24, width: 1, length: 1, family: 'concrete' as const, head: 1,
     facing: 'N' as const, hollow: false, pedestal: false, pedShape: 'rect' as const, pedSize: 'auto' as const, pedMargin: 0, pedW: 20,
-    pedD: 20, pedX: 0, pedZ: 0, pedH: 1, pedMat: 'stone_bricks', seed: 7, swaps: {} };
+    pedD: 20, pedX: 0, pedZ: 0, pedH: 1, pedMat: 'stone_bricks', seed: 7, swaps: {}, swapBy: 'block' as const, partSwaps: {} };
   for (const opts of optionCombos(def)) {
     const desc = Object.entries(opts).map(([k, val]) => `${k}=${val}`).join(', ') || 'Standard';
     try {

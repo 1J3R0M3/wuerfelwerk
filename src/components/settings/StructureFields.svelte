@@ -4,13 +4,15 @@
    * Oben die Liste (eigene und importierte), darunter neues Bauwerk und Import der Block-Formate.
    */
   import { FORMAT_LABEL } from '../../core/import';
-  import type { StructureDef, Subject } from '../../core/types';
+  import type { StructureDef } from '../../core/types';
   import { library } from '../../lib/templates.svelte';
-  import { chooseAnimal, fileStatus, removeEntry, settings } from '../../lib/state.svelte';
+  import { chooseBauwerk, fileStatus, removeEntry, settings } from '../../lib/state.svelte';
+  import { actions, cloneBauwerk } from '../../lib/actions.svelte';
+  import { ui } from '../../lib/ui.svelte';
   import { loadFile, newBuild, openSubject } from '../../lib/editor.svelte';
   import PixelIcon from '../PixelIcon.svelte';
 
-  let { def }: { def: Subject } = $props();
+  let { def }: { def: StructureDef | null } = $props();
   let input: HTMLInputElement;
 
   async function picked() {
@@ -23,7 +25,13 @@
     if (confirm(`Bauwerk „${d.name}“ entfernen? Deine Änderungen daran gehen dabei verloren.`)) removeEntry(d.id);
   }
 
-  const size = (d: StructureDef) => d.format === 'own' ? 'eigenes Bauwerk' : `${FORMAT_LABEL[d.format]} · ${d.W} × ${d.D} × ${d.H}`;
+  function rename(d: StructureDef) {
+    const name = prompt('Neuer Name für das Bauwerk:', d.name);
+    if (name !== null) library.rename(d.id, name);
+  }
+
+  const size = (d: StructureDef) => d.format === 'own' ? 'eigenes Bauwerk'
+    : `${d.origin ? `aus ${d.origin.name}` : FORMAT_LABEL[d.format]} · ${d.W} × ${d.D} × ${d.H}`;
 </script>
 
 <div class="grp">
@@ -32,13 +40,12 @@
     <ul class="tpl-list" aria-label="Bauwerke">
       {#each library.structures as d (d.id)}
         <li class:current={settings.animal === d.id}>
-          <button type="button" class="tpl-pick" onclick={() => chooseAnimal(d.id)} aria-pressed={settings.animal === d.id}>
+          <button type="button" class="tpl-pick" onclick={() => chooseBauwerk(d.id)} aria-pressed={settings.animal === d.id}>
             <b>{d.name}</b> <span class="muted">· {size(d)}</span>
           </button>
           <span class="tpl-actions row">
-            <button type="button" class="btn small" onclick={() => { chooseAnimal(d.id); openSubject(d.id); }}
+            <button type="button" class="btn small" onclick={() => { chooseBauwerk(d.id); openSubject(d.id); }}
               title="Blöcke im Editor setzen, übermalen oder entfernen">Bearbeiten</button>
-            <button type="button" class="btn small" onclick={() => remove(d)} aria-label="Bauwerk {d.name} entfernen">Entfernen</button>
           </span>
         </li>
       {/each}
@@ -46,9 +53,19 @@
   {:else}
     <p class="hint">Noch keine Bauwerke. Baue eines Block für Block oder lade eine Datei.</p>
   {/if}
-  {#if def.kind !== 'structure' && library.structures.length}
-    <p class="hint">Gerade ist die Figur <b>{def.name}</b> gewählt. Klick auf ein Bauwerk, um es zu wählen.</p>
+  {#if def}
+    <div class="tpl-actions" aria-label="Aktionen für {def.name}">
+      <button type="button" class="btn small primary" onclick={() => (ui.tab = 'bauen')}>Bauen</button>
+      <button type="button" class="btn small" onclick={() => cloneBauwerk(def)} disabled={actions.busy}
+        title="Kopie samt deiner Änderungen anlegen">Klonen</button>
+      <button type="button" class="btn small" onclick={() => rename(def)}>Umbenennen</button>
+      <button type="button" class="btn small" onclick={() => remove(def)}>Entfernen</button>
+    </div>
+    {#if actions.message}<p class="tpl-msg" class:bad={actions.bad} role="status">{actions.message}</p>{/if}
+  {:else if library.structures.length}
+    <p class="hint">Klick auf ein Bauwerk, um es zu wählen.</p>
   {/if}
+  <p class="hint">Eigene Figuren werden zu Bauwerken mit „Als Bauwerk speichern“ im Reiter „Figuren“.</p>
 </div>
 
 <div class="start-row">
@@ -78,7 +95,7 @@
   3D-Modelle und Vorlagen lädst du im Reiter „Figuren“.
 </p>
 
-{#if def.kind === 'structure' && def.format !== 'own'}
+{#if def && def.format !== 'own' && !def.origin}
   <p class="hint">
     <b>{def.name}:</b> {FORMAT_LABEL[def.format]}, {def.blockCount.toLocaleString('de-DE')} Blöcke, {def.palette.length - 1} verschiedene Zustände.
     {#if def.author}Von {def.author}.{/if}

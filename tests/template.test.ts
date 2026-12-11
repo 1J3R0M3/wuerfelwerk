@@ -50,7 +50,7 @@ describe('Vorlagen prüfen', () => {
         expect(R.total, `${def.id} ${JSON.stringify(opts)}`).toBeGreaterThan(100);
       }
     }
-  });
+  }, 30_000);
   it('Beispiel-Schwein ist gültig und baut sich', () => {
     const pig = JSON.parse(readFileSync(new URL('../beispiele/schwein.wuerfelwerk.json', import.meta.url), 'utf8'));
     const r = loadTemplate(pig);

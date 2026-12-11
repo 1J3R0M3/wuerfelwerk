@@ -3,54 +3,38 @@
    * Einstellungen in drei Reitern, in der Reihenfolge des Ablaufs: Figuren (einstellen), Bauwerke (Blöcke) und Bauen.
    * Unter den Reitern steht die aktuelle Auswahl des Bereichs in einer Zeile.
    */
-  import type { BuildResult, Subject } from '../core/types';
-  import { fileStatus, settings, type FileKind } from '../lib/state.svelte';
+  import type { BuildResult, FigureDef, StructureDef } from '../core/types';
+  import { settings } from '../lib/state.svelte';
+  import { preset } from '../lib/figures.svelte';
   import { buildSummary, figureSummary, structureSummary } from '../lib/summary';
   import { library } from '../lib/templates.svelte';
-  import { TABS, tabFromStore, type TabId } from '../lib/tabs';
+  import { TABS } from '../lib/tabs';
+  import { saveTab, ui } from '../lib/ui.svelte';
   import FigureFields from './settings/FigureFields.svelte';
   import StructureFields from './settings/StructureFields.svelte';
   import BuildFields from './settings/BuildFields.svelte';
 
-  let { R, def, onreset }: { R: BuildResult; def: Subject; onreset: () => void } = $props();
+  interface Props {
+    /** gewählte Figur und ihr Raster */
+    fig: FigureDef; figR: BuildResult;
+    /** gewähltes Bauwerk (oder keins) und sein Raster mit Sockel */
+    bau: StructureDef | null; bauR: BuildResult;
+    onreset: () => void;
+  }
+  let { fig, figR, bau, bauR, onreset }: Props = $props();
 
-  type Id = TabId;
+  const tab = $derived(ui.tab);
   const count = $derived(library.structures.length);
   const summary = $derived.by(() => {
     switch (tab) {
-      case 'figuren': return figureSummary(def, settings, R);
-      case 'bauwerke': return structureSummary(def, R);
-      default: return buildSummary(def, settings, R);
+      case 'figuren': return figureSummary(fig, preset(), figR);
+      case 'bauwerke': return bau ? structureSummary(bau, bauR) : '';
+      default: return bau ? buildSummary(bau, settings, bauR) : '';
     }
   });
 
-  /*
-   * Der gewählte Reiter bleibt nach dem Neuladen erhalten (nur Bequemlichkeit, darf fehlen).
-   * Ältere Seiten speicherten andere Reiter, tabFromStore übersetzt sie.
-   */
-  const KEY = 'tierstatue-reiter';
-  function load(): Id {
-    try {
-      return tabFromStore(localStorage.getItem(KEY));
-    } catch {
-      return 'figuren';
-    }
-  }
-  let tab = $state<Id>(load());
-  $effect(() => {
-    const v = tab;
-    try { localStorage.setItem(KEY, v); } catch { /* privater Modus */ }
-  });
-
-  // Datei geladen (oder gescheitert): zum Reiter, in den sie gehört, dort steht auch die Meldung
-  const TAB_OF: Record<FileKind, Id> = { figure: 'figuren', structure: 'bauwerke' };
-  let seenSeq = fileStatus.seq;
-  $effect(() => {
-    const n = fileStatus.seq, k = fileStatus.kind;
-    if (n === seenSeq) return;
-    seenSeq = n;
-    if (k) tab = TAB_OF[k];
-  });
+  // Der gewählte Reiter liegt in ui (er bestimmt auch die Hauptansicht) und bleibt nach dem Neuladen erhalten
+  $effect(() => { void ui.tab; saveTab(); });
 
   /* Pfeiltasten, Pos1 und Ende wechseln den Reiter */
   function key(e: KeyboardEvent, i: number) {
@@ -58,7 +42,7 @@
     if (!d) return;
     e.preventDefault();
     const n = (i + d + TABS.length) % TABS.length;
-    tab = TABS[n].id;
+    ui.tab = TABS[n].id;
     document.getElementById(`tab-${TABS[n].id}`)?.focus();
   }
 </script>
@@ -68,7 +52,7 @@
     <div class="tabs" role="tablist" aria-label="Bereiche der Einstellungen">
       {#each TABS as t, i (t.id)}
         <button type="button" role="tab" id="tab-{t.id}" aria-controls="tp-{t.id}" aria-selected={tab === t.id}
-          tabindex={tab === t.id ? 0 : -1} onclick={() => (tab = t.id)} onkeydown={e => key(e, i)}>
+          tabindex={tab === t.id ? 0 : -1} onclick={() => (ui.tab = t.id)} onkeydown={e => key(e, i)}>
           {t.title}{#if t.id === 'bauwerke' && count}<span class="count">{count}</span>{/if}
         </button>
       {/each}
@@ -76,11 +60,15 @@
     {#if summary}<p class="tab-sum">{summary}</p>{/if}
 
     <div class="tab-body" role="tabpanel" id="tp-{tab}" aria-labelledby="tab-{tab}">
-      {#if tab === 'figuren'}<FigureFields {R} {def} />
-      {:else if tab === 'bauwerke'}<StructureFields {def} />
-      {:else}<BuildFields {R} {def} />{/if}
+      {#if tab === 'figuren'}<FigureFields R={figR} def={fig} />
+      {:else if tab === 'bauwerke'}<StructureFields def={bau} />
+      {:else}<BuildFields R={bauR} def={bau} />{/if}
     </div>
 
-    <button type="button" class="btn" onclick={onreset}>Alles zurücksetzen</button>
+    {#if tab !== 'bauwerke'}
+      <button type="button" class="btn" onclick={onreset}
+        title={tab === 'figuren' ? 'Form und Muster dieser Figur auf Standard' : 'Drehung, Grundfläche und Materialien auf Standard'}>
+        {tab === 'figuren' ? 'Figur zurücksetzen' : 'Einstellungen zurücksetzen'}</button>
+    {/if}
   </form>
 </aside>
