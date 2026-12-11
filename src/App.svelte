@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onDestroy, onMount, untrack } from 'svelte';
   import { buildInput, defaultSettings, figureInput } from './core/settings';
+  import { neutralInput } from './core/bauwerk';
   import { BUILTIN } from './core/animals';
   import { Builder } from './lib/builder.svelte';
   import { bauwerkDef, resetSettings, saveBuildSettings, settings } from './lib/state.svelte';
@@ -43,7 +44,13 @@
   // ohne Bauwerk rechnet der zweite Worker nichts; sein erstes Ergebnis ist nur ein Platzhalter
   const builder = new Builder(untrack(() => bau ?? BUILTIN.cat), untrack(() => bau ? input : buildInput(defaultSettings(BUILTIN.cat))));
   $effect(() => { if (bau) builder.request(bau, input); });
-  onDestroy(() => { builder.destroy(); figBuilder.destroy(); });
+  // Reiter „Bauwerke“: das Bauwerk, wie es gespeichert ist (nach Norden, ohne Sockel und Tausch); rechnet erst, wenn gezeigt
+  const shapeBuilder = new Builder(BUILTIN.cat, neutralInput(BUILTIN.cat));
+  $effect(() => { if (bau && ui.tab === 'bauwerke') shapeBuilder.request(bau, neutralInput(bau)); });
+  const shapeBuilt = $derived(shapeBuilder.built);
+  const shapeCtx = $derived(bau && shapeBuilt.def === bau ? brushCtx(shapeBuilt) : null);
+  const shapeR = $derived(shapeCtx?.R ?? shapeBuilt.R);
+  onDestroy(() => { builder.destroy(); figBuilder.destroy(); shapeBuilder.destroy(); });
   const built = $derived(builder.built);
   const figBuilt = $derived(figBuilder.built);
 
@@ -132,11 +139,11 @@
   {:then { default: Editor }}
     <Editor />
   {:catch e}
-    <p class="banner" role="alert">Der Editor ließ sich nicht laden: {e instanceof Error ? e.message : String(e)}. <a href="#/">Zurück zum Bauplan</a></p>
+    <p class="banner" role="alert">Der Editor ließ sich nicht laden: {e instanceof Error ? e.message : String(e)}. <a href="#/">Zurück</a></p>
   {/await}
 {:else}
 <div class="wrap" class:dropping={dragging}>
-  <SiteNav page="plan" />
+  <SiteNav />
   <header class="top">
     <div class="brand">
       <PixelIcon name={head} size={48} />
@@ -147,11 +154,11 @@
       {:else if def.kind === 'mesh'}
         <h1>{def.name} <span>Figur</span></h1>
       {:else}
-        <h1>{def.name} <span>Bauplan</span></h1>
+        <h1>{def.name} <span>{ui.tab === 'bauwerke' ? 'Bauwerk' : 'Bauplan'}</span></h1>
       {/if}
       <p>{showFigure ? 'Figur einstellen, dann als Bauwerk speichern und bauen.' : 'Bauvorlage für Minecraft, Ebene für Ebene von unten nach oben.'}</p>
     </div>
-    {#if showFigure}<Stats R={figBuilt.R} />{:else if bau}<Stats {R} />{/if}
+    {#if showFigure}<Stats R={figBuilt.R} />{:else if bau && ui.tab === 'bauwerke'}<Stats R={shapeR} />{:else if bau}<Stats {R} />{/if}
   </header>
 
   {#if showNote && note}
@@ -195,6 +202,17 @@
               <button type="button" class="btn" onclick={() => (ui.tab = 'bauwerke')}>Zu den Bauwerken</button>
             </div>
           </article>
+        </section>
+      {:else if ui.tab === 'bauwerke'}
+        <section class="board single">
+          <div class="col">
+            <ModelView R={shapeR} def={bau} ctx={shapeCtx} layer={shapeR.H - 1} {resetToken} busy={shapeBuilder.busy} title="Bauwerk" />
+            <article class="card next">
+              <p class="note">So ist <b>{bau.name}</b> gespeichert: nach Norden, ohne Grundfläche, mit den Blöcken aus der Datei
+                {bau.origin ? 'bzw. der Figur' : ''}. Grundfläche, Drehung und Materialien wählst du beim Bauen.</p>
+              <button type="button" class="btn primary" onclick={() => (ui.tab = 'bauen')}>Weiter zum Bauen</button>
+            </article>
+          </div>
         </section>
       {:else}
         <!--
