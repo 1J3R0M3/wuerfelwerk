@@ -12,6 +12,8 @@ export interface StoredFile {
 }
 
 const DB = 'wuerfelwerk', STORE = 'dateien';
+/** so lange auf einen anderen Tab warten, der die Datenbank blockiert; danach geht es ohne IndexedDB weiter */
+const BLOCKED_WAIT = 8000;
 let db: Promise<IDBDatabase | null> | null = null;
 
 function open(): Promise<IDBDatabase | null> {
@@ -20,10 +22,18 @@ function open(): Promise<IDBDatabase | null> {
     try {
       if (typeof indexedDB === 'undefined') return resolve(null);
       const req = indexedDB.open(DB, 1);
+      // Hält ein anderer Tab noch eine ältere Fassung offen, wartet das Öffnen kurz auf ihn, statt gleich aufzugeben
+      let waiting: ReturnType<typeof setTimeout> | undefined;
+      const done = (d: IDBDatabase | null) => { clearTimeout(waiting); resolve(d); };
       req.onupgradeneeded = () => { req.result.createObjectStore(STORE, { keyPath: 'id' }); };
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => resolve(null);
-      req.onblocked = () => resolve(null);
+      req.onsuccess = () => {
+        const d = req.result;
+        // Will eine neuere Fassung der Seite (anderer Tab) die Datenbank umbauen, geben wir sie frei; später wird neu geöffnet
+        d.onversionchange = () => { d.close(); db = null; };
+        done(d);
+      };
+      req.onerror = () => done(null);
+      req.onblocked = () => { waiting ??= setTimeout(() => resolve(null), BLOCKED_WAIT); };
     } catch {
       resolve(null);
     }
