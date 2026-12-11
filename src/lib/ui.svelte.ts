@@ -13,7 +13,8 @@ function load(): TabId {
   }
 }
 
-export const ui = $state({ tab: load() });
+/** full: Bauansicht im Vollbild (nur im Reiter „Bauen“) */
+export const ui = $state({ tab: load(), full: false });
 
 export function saveTab() {
   try { localStorage.setItem(KEY, ui.tab); } catch { /* privater Modus */ }

@@ -85,7 +85,7 @@
 
   <header class="ed-top float">
     <div class="ed-brand">
-      <a class="ed-home" href="#/" title="Zurück zum Bauplan">
+      <a class="ed-home" href="#/" title="Zurück zur Seite">
         <PixelIcon name="bricks" size={22} />
         <b>Würfelwerk</b>
       </a>
@@ -99,7 +99,7 @@
         <button type="button" class="btn primary" onclick={close} title="Änderungen sind schon gespeichert">Fertig</button>
       {:else}
         <button type="button" class="btn ed-wide" onclick={downloadDraft} title="Vorlage als .json-Datei speichern, zum Teilen oder Weiterbearbeiten">Herunterladen</button>
-        <button type="button" class="btn" onclick={close} title="Zurück zum Bauplan; der Entwurf bleibt erhalten">Schließen</button>
+        <button type="button" class="btn" onclick={close} title="Zurück zur Seite; der Entwurf bleibt erhalten">Schließen</button>
         <button type="button" class="btn primary" onclick={save} disabled={!compiled?.ok}
           title={editor.editing ? 'Änderungen in die Bibliothek übernehmen' : 'Figur in deine Bibliothek legen'}>Übernehmen</button>
       {/if}

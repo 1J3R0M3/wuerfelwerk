@@ -11,9 +11,27 @@
   import Segmented from '../Segmented.svelte';
   import SwapPanel from '../SwapPanel.svelte';
   import CoordsField from '../CoordsField.svelte';
+  import { library } from '../../lib/templates.svelte';
+  import { plan } from '../../lib/plan.svelte';
+  import { activeVorhaben, closeVorhaben, openVorhaben, removeVorhaben, renameVorhaben, saveAsVorhaben, vorhaben } from '../../lib/vorhaben.svelte';
 
   let { R, def }: { R: BuildResult; def: StructureDef | null } = $props();
   const byPart = $derived(!!def?.parts && settings.swapBy === 'part');
+  const active = $derived(activeVorhaben());
+
+  function save() {
+    const d = new Date().toLocaleDateString('de-DE');
+    const name = prompt('Name des Bauvorhabens:', `${def?.name ?? 'Bauwerk'} vom ${d}`);
+    if (name !== null) saveAsVorhaben(name);
+  }
+  function rename(id: string, old: string) {
+    const name = prompt('Neuer Name:', old);
+    if (name !== null) renameVorhaben(id, name);
+  }
+  function remove(id: string, name: string) {
+    if (confirm(`Bauvorhaben „${name}“ samt Haken löschen? Das Bauwerk bleibt.`)) removeVorhaben(id);
+  }
+  const rows = (id: string) => plan.done[id]?.length ?? 0;
 </script>
 
 {#if !def}
@@ -22,7 +40,43 @@
     <button type="button" class="btn small primary" onclick={() => (ui.tab = 'figuren')}>Figur als Bauwerk speichern</button>
     <button type="button" class="btn small" onclick={() => (ui.tab = 'bauwerke')}>Bauwerk wählen oder laden</button>
   </div>
-{:else}
+{/if}
+
+<!-- Bauvorhaben: Bauwerk mit Einstellungen, Standort und eigenem Fortschritt -->
+{#if vorhaben.list.length || def}
+  <details class="grp fold" open={!!active || undefined}>
+    <summary><span class="lbl">Bauvorhaben</span><span class="count">{active ? active.name : vorhaben.list.length ? `${vorhaben.list.length} gespeichert` : ''}</span></summary>
+    {#if vorhaben.list.length}
+      <ul class="tpl-list" aria-label="Bauvorhaben">
+        {#each vorhaben.list as v (v.id)}
+          {@const missing = library.all[v.bauwerk]?.kind !== 'structure'}
+          <li class:current={active?.id === v.id}>
+            <button type="button" class="tpl-pick" onclick={() => openVorhaben(v.id)} disabled={missing} aria-pressed={active?.id === v.id}>
+              <b>{v.name}</b> <span class="muted">· {missing ? 'Bauwerk fehlt' : library.all[v.bauwerk].name}{rows(v.id) ? ` · ${rows(v.id)} Reihen fertig` : ''}</span>
+            </button>
+            <span class="tpl-actions row">
+              <button type="button" class="btn small" onclick={() => rename(v.id, v.name)} aria-label="Bauvorhaben {v.name} umbenennen">Umbenennen</button>
+              <button type="button" class="btn small" onclick={() => remove(v.id, v.name)} aria-label="Bauvorhaben {v.name} löschen">Löschen</button>
+            </span>
+          </li>
+        {/each}
+      </ul>
+    {/if}
+    {#if def}
+      <div class="tpl-actions">
+        <button type="button" class="btn small" onclick={save}
+          title="Bauwerk, Einstellungen, Standort und Fortschritt unter einem Namen merken">Als Bauvorhaben speichern</button>
+        {#if active}<button type="button" class="btn small" onclick={closeVorhaben}>Vorhaben schließen</button>{/if}
+      </div>
+      <p class="hint">{active ? `Offen: „${active.name}“. Änderungen und Haken werden darin gespeichert.`
+        : 'So kannst du dasselbe Bauwerk mehrmals bauen oder später an einem halb fertigen Bau weitermachen.'}</p>
+    {/if}
+  </details>
+{/if}
+
+{#if def}
+  <button type="button" class="btn primary" onclick={() => (ui.full = true)}
+    title="Ebenenplan und 3D groß, zum Bauen im Spiel; mit Export">Bauansicht öffnen</button>
   <p class="hint">Du baust <b>{def.name}</b>{#if def.origin}{' '}(aus {def.origin.name}){/if}. Ein anderes Bauwerk wählst du im Reiter „Bauwerke“.</p>
 
   <div class="grp">
@@ -55,3 +109,7 @@
 
   <CoordsField />
 {/if}
+
+<style>
+  .row { flex: none; flex-wrap: nowrap; }
+</style>

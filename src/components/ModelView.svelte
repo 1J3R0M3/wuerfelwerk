@@ -15,8 +15,9 @@
    * busy: der Worker rechnet gerade an einer neueren Fassung.
    * ctx: Änderungen von Hand (Editor) am angezeigten Raster, null ohne gültiges Ergebnis.
    */
-  interface Props { R: BuildResult; def: Subject; ctx: BrushCtx | null; layer: number; resetToken: number; busy?: boolean; title?: string }
-  let { R, def, ctx, layer, resetToken, busy = false, title = 'Modell' }: Props = $props();
+  /** cut: Schnitt an der Ebene layer erzwingen (true) statt der Einstellung „Nur bis zur aktuellen Ebene“ (null) */
+  interface Props { R: BuildResult; def: Subject; ctx: BrushCtx | null; layer: number; resetToken: number; busy?: boolean; title?: string; cut?: boolean | null }
+  let { R, def, ctx, layer, resetToken, busy = false, title = 'Modell', cut = null }: Props = $props();
 
   let canvas: HTMLCanvasElement;
   let w = $state(0), h = $state(0);
@@ -51,7 +52,7 @@
   $effect(() => {
     void theme.tick;
     if (!w || !h || !canvas || !ready) return;
-    const o = { view, world: settings.world, cutLayer: settings.cut ? layer : null };
+    const o = { view, world: settings.world, cutLayer: (cut ?? settings.cut) ? layer : null };
     if (scene) scene.draw(R, o, readTheme(), w, h, { frame: viewFrame(ctx?.base, R) });
     else drawIso(fitCanvas(canvas, w, h), w, h, R, o, readTheme());
   });

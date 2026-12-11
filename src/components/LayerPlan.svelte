@@ -6,8 +6,9 @@
   import type { BuildResult } from '../core/types';
   import { fitCanvas, readTheme } from '../render/canvas';
   import { drawPlan, planGeom, planHit } from '../render/plan';
-  import { settings, theme } from '../lib/state.svelte';
+  import { theme } from '../lib/state.svelte';
   import { clearProgress, markRows, plan, savePlan } from '../lib/plan.svelte';
+  import { progressKey } from '../lib/vorhaben.svelte';
 
   interface Props { R: BuildResult; layer: number; animal: string; compass: string }
   let { R, layer = $bindable(), animal, compass }: Props = $props();
@@ -25,7 +26,7 @@
 
   // Abhaken: Schlüssel je Reihe, Stand je Ebene
   const keys = $derived(rowKeys(R));
-  const doneSet = $derived(new Set(plan.done[settings.animal] ?? []));
+  const doneSet = $derived(new Set(plan.done[progressKey()] ?? []));
   const progress = $derived(keys.map(k => layerProgress(k, doneSet)));
   const cur = $derived(progress[layer] ?? { rows: 0, checked: 0, complete: true });
   const total = $derived(progress.filter(p => p.rows).length);
@@ -70,17 +71,17 @@
     if (e.key === 'ArrowDown' || e.key === 'PageDown') { e.preventDefault(); setLayer(layer - 1); }
   }
 
-  const toggleRow = (z: number) => markRows(settings.animal, [keys[layer][z]], !rowsDone[z]);
+  const toggleRow = (z: number) => markRows(progressKey(), [keys[layer][z]], !rowsDone[z]);
   function toggleLayer() {
-    if (cur.complete) { markRows(settings.animal, keys[layer], false); return; }
-    markRows(settings.animal, keys[layer], true);
+    if (cur.complete) { markRows(progressKey(), keys[layer], false); return; }
+    markRows(progressKey(), keys[layer], true);
     // nächste Ebene mit Blöcken
     let next = layer + 1;
     while (next < R.H && !progress[next]?.rows) next++;
     if (next < R.H) setLayer(next);
   }
   function resetProgress() {
-    if (confirm('Alle Haken für dieses Tier bzw. Bauwerk entfernen?')) clearProgress(settings.animal);
+    if (confirm('Alle Haken für dieses Tier bzw. Bauwerk entfernen?')) clearProgress(progressKey());
   }
 
 

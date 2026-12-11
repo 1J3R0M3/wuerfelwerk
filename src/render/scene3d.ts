@@ -143,16 +143,17 @@ export function createScene3D(canvas: HTMLCanvasElement): Scene3D | null {
   let size = { w: 1, h: 1 };
 
   // zuletzt gebaut: nur neu rechnen, was sich geändert hat
-  let lastR: BuildResult | null = null, lastCut = -2, lastGround = '';
+  // lastCut: Schnittebene, Infinity = ohne Schnitt (−1 ist ein echter Schnitt: noch nichts gebaut)
+  let lastR: BuildResult | null = null, lastCut = NaN, lastGround = '';
 
   return {
     draw(R, o, th, w, h, extra = {}) {
       const cut = o.cutLayer !== null, maxY = cut ? o.cutLayer! : R.H - 1;
-      if (R !== lastR || (cut ? maxY : -1) !== lastCut) {
+      if (R !== lastR || (cut ? maxY : Infinity) !== lastCut) {
         statue.geometry.dispose();
         statue.geometry = geometry(statueMesh(R, maxY, cut));
         lastR = R;
-        lastCut = cut ? maxY : -1;
+        lastCut = cut ? maxY : Infinity;
       }
       ground.visible = o.world;
       const gk = o.world ? `${R.W}x${R.D}` : '';

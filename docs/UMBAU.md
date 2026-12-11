@@ -1,6 +1,6 @@
 # Umbau: Figuren → Bauwerke → Bauen
 
-Stand: 11.12.2026, Entscheidungen eingetragen (Abschnitt 9). Etappe 1 ist gemergt (PR #2), Etappe 2 liegt als PR vor. Grundlage ist Branch `fix/feedback-runde-1` (2681069).
+Stand: 11.12.2026, Entscheidungen eingetragen (Abschnitt 9). Etappe 1 ist gemergt (PR #2), Etappe 2, 3 und 4 liegen als PR vor (gestapelt: 4 auf 3 auf 2). Grundlage ist Branch `fix/feedback-runde-1` (2681069).
 Dieses Dokument ist ein Plan. Es wird noch nichts umgesetzt, bevor er abgesegnet ist.
 
 ## 1. Ziel in einem Satz
