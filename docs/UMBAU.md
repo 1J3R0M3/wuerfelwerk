@@ -1,7 +1,13 @@
 # Umbau: Figuren → Bauwerke → Bauen
 
-Stand: 11.12.2026, Entscheidungen eingetragen (Abschnitt 9). Etappe 1 ist gemergt (PR #2), Etappe 2, 3 und 4 liegen als PR vor (gestapelt: 4 auf 3 auf 2). Grundlage ist Branch `fix/feedback-runde-1` (2681069).
-Dieses Dokument ist ein Plan. Es wird noch nichts umgesetzt, bevor er abgesegnet ist.
+Stand: 15.12.2026. Der Umbau ist abgeschlossen, alle fünf Etappen sind in `main`. Das Dokument bleibt als Planungsnotiz stehen.
+
+Noch nicht umgesetzt:
+- Formen-Ansicht (schreibgeschützt) über dem Blockmodell im Reiter „Figuren“ (Etappe 3)
+- Editor als Overlay mit schreibgeschütztem Modus, heute eine eigene Vollbild-Seite (Etappe 3)
+- Klonen von 3D-Modellen
+- Umbenennen im eigenen Dialog statt über die Browser-Abfrage
+- Aufräumen der alten Speicherschlüssel `tierstatue-*` (nur nach Rückfrage)
 
 ## 1. Ziel in einem Satz
 

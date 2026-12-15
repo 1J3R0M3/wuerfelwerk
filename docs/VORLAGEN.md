@@ -3,9 +3,9 @@
 Jede Figur im Tool ist eine JSON-Datei. Die mitgelieferten liegen in `src/templates/`,
 ein vollständiges Beispiel zum Ausprobieren in `beispiele/schwein.wuerfelwerk.json`.
 
-Eine Vorlage lädst du im Tool im Reiter **Dateien → Datei laden …** oder ziehst die Datei einfach auf die Seite.
-Sie bleibt im Browser gespeichert. Mit dem Knopf **„„Katze“ als Vorlage“** (bzw. dem Namen des gewählten Tiers) bekommst du die Vorlage des aktuellen Tiers als
-Ausgangspunkt für ein eigenes.
+Eine Vorlage lädst du im Reiter „Figuren“ über die Kachel „+“ oder ziehst die Datei einfach auf die Seite.
+Sie bleibt im Browser gespeichert. Mit dem Knopf „Herunterladen“ bekommst du die Vorlage der gewählten Figur
+als Ausgangspunkt für eine eigene.
 
 Am schnellsten geht es so: Schwein-Vorlage herunterladen, `id` und `name` ändern, Formen anpassen, wieder laden.
 Fehler zeigt das Tool mit der Stelle in der Datei an, z. B. `parts[3].radius: Text fehlt`.
@@ -14,7 +14,7 @@ Ohne Texteditor geht es im **Editor** auf der Seite, siehe unten. Sie schreibt g
 
 ## Editor
 
-Der Editor öffnet sich im Vollbild über **„Eigene Figur bauen“** (leere Startfigur), **„Als Vorlage nehmen“** (Kopie
+Der Editor öffnet sich im Vollbild über **„Neue Figur“** (leere Startfigur), **„Klonen und bearbeiten“** (Kopie
 eines mitgelieferten Tiers) oder **„Bearbeiten“** in der Modell-Karte (eigene Figuren werden direkt bearbeitet). Die
 3D-Ansicht füllt das Fenster. Links steht die Werkzeugleiste: „Wählen“, die vier Formen und die Block-Werkzeuge
 Setzen, Malen, Entfernen und Pipette mit dem Pinselblock darunter. Rechts stehen die Reiter, unten Ansicht, Varianten,
