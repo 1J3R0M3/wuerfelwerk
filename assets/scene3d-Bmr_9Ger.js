@@ -1,0 +1,1 @@
+export{t as createScene3D}from"./scene3d-yjJ4FtQD.js";
