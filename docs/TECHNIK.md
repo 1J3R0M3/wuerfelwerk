@@ -23,7 +23,7 @@ npm run build      # fertige Seite nach dist/
 
 ### Automatisch über GitHub und Plesk (empfohlen)
 
-Das Projekt liegt im GitHub-Repo `1J3R0M3/tierstatue` (der alte Arbeitsname). Das Vorlagenformat heißt
+Das Projekt liegt im GitHub-Repo `1J3R0M3/wuerfelwerk` (früher hieß es „tierstatue“). Das Vorlagenformat heißt
 `wuerfelwerk-vorlage`; Dateien mit dem alten Namen `tierstatue-vorlage` laden weiter. Bei jedem Push auf `main` prüft und baut GitHub die
 Seite (`.github/workflows/webspace.yml`) und legt das fertige `dist/` in den Zweig **`webspace`**. Der Zweig
 enthält nur, was auf den Webspace gehört. Plesk holt ihn von dort, npm auf dem Server ist nicht nötig.
@@ -31,9 +31,10 @@ enthält nur, was auf den Webspace gehört. Plesk holt ihn von dort, npm auf dem
 Einmalig in Plesk einrichten:
 
 1. **Websites & Domains** → Domain → **Git** → **Repository hinzufügen**.
-2. **Remote-Git-Hosting** wählen, **Repository-URL**: `git@github.com:1J3R0M3/tierstatue.git` (SSH, nicht https).
-3. Plesk zeigt einen **öffentlichen SSH-Schlüssel**. Diesen in GitHub unter Repo → **Settings → Deploy keys →
-   Add deploy key** eintragen (Titel z. B. „Plesk“, *ohne* Schreibzugriff). Danach in Plesk fortfahren.
+2. **Remote-Git-Hosting** wählen, **Repository-URL**: `https://github.com/1J3R0M3/wuerfelwerk.git`.
+3. Das Repo ist öffentlich, ein Schlüssel ist nicht nötig. Bei einem privaten Repo stattdessen die SSH-Adresse nehmen
+   und den Schlüssel, den Plesk anzeigt, in GitHub unter Repo → **Settings → Deploy keys → Add deploy key** eintragen
+   (*ohne* Schreibzugriff).
 4. **Zweig**: `webspace`. **Bereitstellungspfad**: der Ordner, unter dem die Seite erscheinen soll, z. B.
    `/httpdocs` für die ganze Domain oder `/httpdocs/minecraft` für einen Unterordner.
    **Bereitstellungsmodus**: *Automatisch* (oder *Manuell*, dann per Klick auf „Pull“).

@@ -77,7 +77,7 @@ oder kopiert die fertigen Befehle.
 - [Eigene Figuren als Vorlage](docs/VORLAGEN.md)
 - [Technik, Aufbau und Einrichtung](docs/TECHNIK.md)
 
-Fehler und Ideen kannst du gern als [Issue](https://github.com/1J3R0M3/tierstatue/issues) melden.
+Fehler und Ideen kannst du gern als [Issue](https://github.com/1J3R0M3/wuerfelwerk/issues) melden.
 
 ---
 
