@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { compassMarks } from '../src/render/compass';
 import { DEFAULT_VIEW, MIN_FRAME, blockScale, viewFrame } from '../src/render/iso';
-import type { BuildResult } from '../src/core/types';
+import { figToGrid } from '../src/core/brush';
+import type { BuildResult, Facing } from '../src/core/types';
 
 const at = (yaw: number, pitch?: number) => Object.fromEntries(compassMarks(yaw, pitch).map(m => [m.dir, [m.x, m.y]]));
 
@@ -31,6 +32,13 @@ describe('Kompass der 3D-Ansicht', () => {
     expect(m.N[0]).toBeGreaterThan(0);
     expect(m.N[1]).toBeGreaterThan(0);
   });
+  it.each<[Facing, number[]]>([['N', [0, 1]], ['E', [-1, 0]], ['S', [0, -1]], ['W', [1, 0]]])(
+    'Blickrichtung %s: die Nadel zeigt dorthin, wo die Nase der Figur landet', (facing, screen) => {
+      // Nase eine Einheit vor der Figur (−z); von Norden gesehen liegt +x links und −z vorne (unten im Bild)
+      const [x, , z] = figToGrid({ origin: [0, 0, 0] } as unknown as BuildResult, facing, [0, 0, -1]);
+      expect([-x + 0, -z + 0]).toEqual(screen);
+      expect(at(0)[facing]).toEqual(screen);
+    });
 });
 
 /** Raster W × H × D mit n gesetzten Blöcken */

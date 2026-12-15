@@ -1,10 +1,10 @@
 <script lang="ts">
   import PixelIcon from './PixelIcon.svelte';
   import { onDestroy, onMount, untrack } from 'svelte';
-  import type { BuildResult, Subject } from '../core/types';
+  import type { BuildResult, Facing, Subject } from '../core/types';
   import { fitCanvas, readTheme } from '../render/canvas';
   import { DEFAULT_VIEW, clampPitch, drawIso, viewFrame } from '../render/iso';
-  import { compassMarks } from '../render/compass';
+  import { DIR_NAME, compassMarks } from '../render/compass';
   import type { Scene3D } from '../render/scene3d';
   import { settings, theme } from '../lib/state.svelte';
   import type { BrushCtx } from '../lib/brush.svelte';
@@ -16,8 +16,9 @@
    * ctx: Änderungen von Hand (Editor) am angezeigten Raster, null ohne gültiges Ergebnis.
    */
   /** cut: Schnitt an der Ebene layer erzwingen (true) statt der Einstellung „Nur bis zur aktuellen Ebene“ (null) */
-  interface Props { R: BuildResult; def: Subject; ctx: BrushCtx | null; layer: number; resetToken: number; busy?: boolean; title?: string; cut?: boolean | null }
-  let { R, def, ctx, layer, resetToken, busy = false, title = 'Modell', cut = null }: Props = $props();
+  /** facing: Blickrichtung des angezeigten Rasters, dorthin zeigt die Kompassnadel */
+  interface Props { R: BuildResult; def: Subject; ctx: BrushCtx | null; layer: number; facing?: Facing; resetToken: number; busy?: boolean; title?: string; cut?: boolean | null }
+  let { R, def, ctx, layer, facing = 'N', resetToken, busy = false, title = 'Modell', cut = null }: Props = $props();
 
   let canvas: HTMLCanvasElement;
   let w = $state(0), h = $state(0);
@@ -37,7 +38,7 @@
   onDestroy(() => scene?.dispose());
   /*
    * Die Kamera steht fest in der Welt: ändert man die Blickrichtung, dreht sich die Figur, nicht die Ansicht.
-   * Der Kompass zeigt, wo welche Himmelsrichtung liegt.
+   * Die Buchstaben am Kompass zeigen, wo welche Himmelsrichtung liegt, die Nadel zeigt, wohin die Figur schaut.
    */
   const view = $state({ ...DEFAULT_VIEW });
   let lastReset = untrack(() => resetToken);
@@ -48,6 +49,13 @@
     });
   });
   const marks = $derived(compassMarks(view.yaw, view.pitch));
+  const ahead = $derived(marks.find(m => m.dir === facing)!);
+  // Pfeil flach auf der Scheibe: Spitze nach vorn, hinten eingekerbt; side ist die Richtung rechts daneben
+  const arrow = $derived.by(() => {
+    const side = marks[(marks.indexOf(ahead) + 1) % 4];
+    return [[13, 0], [-9, 8], [-4, 0], [-9, -8]]
+      .map(([a, b]) => `${(ahead.x * a + side.x * b).toFixed(2)},${(ahead.y * a + side.y * b).toFixed(2)}`).join(' ');
+  });
 
   $effect(() => {
     void theme.tick;
@@ -104,11 +112,11 @@
     <canvas bind:this={canvas} tabindex="0" aria-label="3D-Ansicht der Statue. Ziehen oder Pfeiltasten zum Drehen." onkeydown={key}></canvas>
     {#if busy}<span class="busy" role="status">wird berechnet …</span>{/if}
     <svg class="compass" viewBox="-30 -30 60 60" role="img"
-      aria-label="Kompass: Norden liegt {marks[0].y > 0.3 ? 'vorne' : marks[0].y < -0.3 ? 'hinten' : marks[0].x > 0 ? 'rechts' : 'links'}">
+      aria-label="Kompass: Blickrichtung {DIR_NAME[facing]}, im Bild {ahead.y > 0.3 ? 'vorne' : ahead.y < -0.3 ? 'hinten' : ahead.x > 0 ? 'rechts' : 'links'}">
       <ellipse cx="0" cy="0" rx="15" ry={15 * Math.max(0.6, Math.min(1, Math.sin(view.pitch)))} class="ring" />
-      <line x1="0" y1="0" x2={marks[0].x * 9} y2={marks[0].y * 9} class="needle" />
+      <polygon points={arrow} class="needle" />
       {#each marks as m (m.dir)}
-        <text x={m.x * 23} y={m.y * 23} class:north={m.dir === 'N'} text-anchor="middle" dominant-baseline="central">{m.label}</text>
+        <text x={m.x * 23} y={m.y * 23} class:ahead={m.dir === facing} text-anchor="middle" dominant-baseline="central">{m.label}</text>
       {/each}
     </svg>
   </div>
@@ -130,7 +138,7 @@
     box-shadow: inset 0 0 0 1px var(--line);
   }
   .ring { fill: none; stroke: var(--grid-strong); stroke-width: 1; }
-  .needle { stroke: var(--accent); stroke-width: 2.5; stroke-linecap: square; }
+  .needle { fill: var(--accent); }
   text { font-family: var(--f-display); font-size: 11px; font-weight: 700; fill: var(--muted); }
-  text.north { fill: var(--accent); font-size: 12px; }
+  text.ahead { fill: var(--accent); font-size: 12px; }
 </style>

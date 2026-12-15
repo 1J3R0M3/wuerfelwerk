@@ -8,6 +8,7 @@ export type Dir = 'N' | 'E' | 'S' | 'W';
 
 /** Beschriftung auf Deutsch: Osten heißt O */
 export const DIR_LABEL: Record<Dir, string> = { N: 'N', E: 'O', S: 'S', W: 'W' };
+export const DIR_NAME: Record<Dir, string> = { N: 'Norden', E: 'Osten', S: 'Süden', W: 'Westen' };
 
 const VEC: Record<Dir, [x: number, z: number]> = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] };
 
