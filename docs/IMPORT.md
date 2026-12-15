@@ -1,7 +1,8 @@
 # Bauwerke importieren
 
 Neben Tieren aus Vorlagen kann das Tool fertige Bauwerke und 3D-Modelle einlesen und dafür Ebenenplan,
-Materialliste und Befehle erstellen. Datei im Reiter **Dateien → Datei laden …** wählen oder auf die Seite ziehen.
+Materialliste und Befehle erstellen. Bauwerke lädt man im Reiter „Bauwerke“, 3D-Modelle im
+Reiter „Figuren“ über die Kachel „+“. Jede Datei lässt sich auch einfach auf die Seite ziehen.
 
 | Format | Programm | Hinweise |
 | --- | --- | --- |

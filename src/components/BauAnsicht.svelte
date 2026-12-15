@@ -3,7 +3,7 @@
    * Bauansicht im Vollbild: alles, was man beim Bauen im Spiel braucht, und sonst nichts.
    * Links groß der Ebenenplan zum Abhaken, rechts das 3D-Modell bis zur aktuellen Ebene, oben Fortschritt und Export.
    */
-  import type { BuildResult, StructureDef } from '../core/types';
+  import type { BuildResult, Facing, StructureDef } from '../core/types';
   import type { BrushCtx } from '../lib/brush.svelte';
   import { layerProgress, rowKeys } from '../core/plan';
   import { plan } from '../lib/plan.svelte';
@@ -15,10 +15,10 @@
   import PixelIcon from './PixelIcon.svelte';
 
   interface Props {
-    R: BuildResult; def: StructureDef; ctx: BrushCtx | null; layer: number; compass: string; title: string;
+    R: BuildResult; def: StructureDef; ctx: BrushCtx | null; layer: number; facing: Facing; compass: string; title: string;
     busy: boolean; resetToken: number; onclose: () => void;
   }
-  let { R, def, ctx, layer = $bindable(), compass, title, busy, resetToken, onclose }: Props = $props();
+  let { R, def, ctx, layer = $bindable(), facing, compass, title, busy, resetToken, onclose }: Props = $props();
 
   let exporting = $state(false);
   let showMaterials = $state(false);
@@ -57,7 +57,7 @@
   <div class="ba-body">
     <div class="ba-plan"><LayerPlan {R} bind:layer animal={def.name} {compass} /></div>
     <div class="ba-side">
-      <ModelView {R} {def} {ctx} layer={builtOnly ? progress.top : layer} cut={builtOnly ? true : null} {resetToken} {busy}
+      <ModelView {R} {def} {ctx} layer={builtOnly ? progress.top : layer} cut={builtOnly ? true : null} {facing} {resetToken} {busy}
         title={builtOnly ? 'Schon gebaut' : '3D'} />
       <label class="check"><input type="checkbox" bind:checked={builtOnly}> Im 3D nur zeigen, was schon fertig ist</label>
       {#if showMaterials}<MaterialList {R} {title} />{/if}

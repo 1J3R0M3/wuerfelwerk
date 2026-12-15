@@ -13,6 +13,7 @@
   import SettingsPanel from './components/SettingsPanel.svelte';
   import Stats from './components/Stats.svelte';
   import ModelView from './components/ModelView.svelte';
+  import { DIR_NAME } from './render/compass';
   import LayerPlan from './components/LayerPlan.svelte';
   import MaterialList from './components/MaterialList.svelte';
   import Commands from './components/Commands.svelte';
@@ -28,7 +29,6 @@
   import { plan, rememberLayer } from './lib/plan.svelte';
   import { startLayer } from './core/plan';
 
-  const DIR = { N: 'Norden', E: 'Osten', S: 'Süden', W: 'Westen' } as const;
   const TURN = { N: 'in Originalausrichtung', E: 'um 90° nach rechts gedreht', S: 'um 180° gedreht', W: 'um 90° nach links gedreht' } as const;
 
   /*
@@ -62,7 +62,7 @@
   // Von Hand im Editor geänderte Blöcke kommen auf das gebaute Raster, alles Weitere (Plan, Liste, Export) sieht das Ergebnis
   const ctx = $derived(brushCtx(built));
   const R = $derived(ctx?.R ?? built.R);
-  const compass = $derived(bau?.origin ? `N ↑ · ${bau.name} schaut nach ${DIR[settings.facing]}` : `N ↑ · ${TURN[settings.facing]}`);
+  const compass = $derived(bau?.origin ? `N ↑ · ${bau.name} schaut nach ${DIR_NAME[settings.facing]}` : `N ↑ · ${TURN[settings.facing]}`);
   const title = $derived(!def ? 'Würfelwerk' : def.kind === 'animal' ? def.title + 'statue' : def.name);
   // Kopf im Titel: Katze und Kuh haben ein eigenes Bild, alles andere bekommt Steinziegel
   const headOf = (id: string | undefined) => id === 'cat' ? 'cat' : id === 'cow' ? 'cow' : 'bricks';
@@ -146,7 +146,7 @@
     <p class="banner" role="alert">Der Editor ließ sich nicht laden: {e instanceof Error ? e.message : String(e)}. <a href="#/">Zurück</a></p>
   {/await}
 {:else if ui.full && ui.tab === 'bauen' && bau}
-  <BauAnsicht {R} def={bau} {ctx} bind:layer {compass} {title} busy={builder.busy} {resetToken} onclose={() => (ui.full = false)} />
+  <BauAnsicht {R} def={bau} {ctx} bind:layer facing={built.st.facing} {compass} {title} busy={builder.busy} {resetToken} onclose={() => (ui.full = false)} />
 {:else}
 <div class="wrap" class:dropping={dragging}>
   <SiteNav />
@@ -228,7 +228,7 @@
         -->
         <section class="board">
           <div class="col">
-            <ModelView {R} def={bau} {ctx} {layer} {resetToken} busy={builder.busy} />
+            <ModelView {R} def={bau} {ctx} {layer} facing={built.st.facing} {resetToken} busy={builder.busy} />
             <MaterialList {R} {title} />
             <ExportCard {R} def={bau} {title} />
           </div>
