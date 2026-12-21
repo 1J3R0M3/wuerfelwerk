@@ -11,6 +11,7 @@
   import Segmented from '../Segmented.svelte';
   import SwapPanel from '../SwapPanel.svelte';
   import CoordsField from '../CoordsField.svelte';
+  import NameDialog from '../NameDialog.svelte';
   import { library } from '../../lib/templates.svelte';
   import { plan } from '../../lib/plan.svelte';
   import { activeVorhaben, closeVorhaben, openVorhaben, removeVorhaben, renameVorhaben, saveAsVorhaben, vorhaben } from '../../lib/vorhaben.svelte';
@@ -19,14 +20,28 @@
   const byPart = $derived(!!def?.parts && settings.swapBy === 'part');
   const active = $derived(activeVorhaben());
 
+  let nameDlg = $state<{ open: boolean; title: string; value: string; action: string; onsave: (name: string) => void }>(
+    { open: false, title: '', value: '', action: 'Umbenennen', onsave: () => {} },
+  );
+
   function save() {
     const d = new Date().toLocaleDateString('de-DE');
-    const name = prompt('Name des Bauvorhabens:', `${def?.name ?? 'Bauwerk'} vom ${d}`);
-    if (name !== null) saveAsVorhaben(name);
+    nameDlg = {
+      open: true,
+      title: 'Bauvorhaben speichern',
+      value: `${def?.name ?? 'Bauwerk'} vom ${d}`,
+      action: 'Speichern',
+      onsave: saveAsVorhaben,
+    };
   }
   function rename(id: string, old: string) {
-    const name = prompt('Neuer Name:', old);
-    if (name !== null) renameVorhaben(id, name);
+    nameDlg = {
+      open: true,
+      title: 'Bauvorhaben umbenennen',
+      value: old,
+      action: 'Umbenennen',
+      onsave: name => renameVorhaben(id, name),
+    };
   }
   function remove(id: string, name: string) {
     if (confirm(`Bauvorhaben „${name}“ samt Haken löschen? Das Bauwerk bleibt.`)) removeVorhaben(id);
@@ -109,6 +124,8 @@
 
   <CoordsField />
 {/if}
+
+<NameDialog bind:open={nameDlg.open} title={nameDlg.title} label="Name" value={nameDlg.value} action={nameDlg.action} onsave={nameDlg.onsave} />
 
 <style>
   .row { flex: none; flex-wrap: nowrap; }
