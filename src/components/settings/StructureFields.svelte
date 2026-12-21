@@ -11,6 +11,7 @@
   import { ui } from '../../lib/ui.svelte';
   import { loadFile, newBuild, openSubject } from '../../lib/editor.svelte';
   import PixelIcon from '../PixelIcon.svelte';
+  import NameDialog from '../NameDialog.svelte';
   import { theme } from '../../lib/state.svelte';
   import { thumbnail } from '../../lib/thumbs';
 
@@ -43,9 +44,12 @@
     if (confirm(`Bauwerk „${d.name}“ entfernen? Deine Änderungen daran gehen dabei verloren.`)) removeEntry(d.id);
   }
 
+  let nameDlg = $state<{ open: boolean; value: string; onsave: (name: string) => void }>(
+    { open: false, value: '', onsave: () => {} },
+  );
+
   function rename(d: StructureDef) {
-    const name = prompt('Neuer Name für das Bauwerk:', d.name);
-    if (name !== null) library.rename(d.id, name);
+    nameDlg = { open: true, value: d.name, onsave: name => library.rename(d.id, name) };
   }
 
   const size = (d: StructureDef) => d.format === 'own' ? 'eigenes Bauwerk'
@@ -121,6 +125,8 @@
     Treppen, Stufen und andere halbe Blöcke zeigt die Vorschau als ganze Würfel; die Befehle setzen sie richtig.
   </p>
 {/if}
+
+<NameDialog bind:open={nameDlg.open} title="Bauwerk umbenennen" label="Name" value={nameDlg.value} onsave={nameDlg.onsave} />
 
 <style>
   .row { flex: none; flex-wrap: nowrap; }

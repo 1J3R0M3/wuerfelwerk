@@ -6,7 +6,6 @@ Noch nicht umgesetzt:
 - Formen-Ansicht (schreibgeschützt) über dem Blockmodell im Reiter „Figuren“ (Etappe 3)
 - Editor als Overlay mit schreibgeschütztem Modus, heute eine eigene Vollbild-Seite (Etappe 3)
 - Klonen von 3D-Modellen
-- Umbenennen im eigenen Dialog statt über die Browser-Abfrage
 - Aufräumen der alten Speicherschlüssel `tierstatue-*` (nur nach Rückfrage)
 
 ## 1. Ziel in einem Satz
