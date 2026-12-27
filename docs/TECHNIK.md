@@ -71,6 +71,8 @@ Die Seite lädt nichts von fremden Servern. Die Schriften liegen in `assets/` (F
 
 ## Aufbau
 
+Welche Datei zu welchem Problem gehört, steht im [Wegweiser](WEGWEISER.md).
+
 ```
 src/
   templates/     mitgelieferte Figuren als JSON-Vorlagen (Katze, Hund, Fuchs, Hase, Kuh, Schwein, Schaf, Huhn, Pinguin, Schneemann)
